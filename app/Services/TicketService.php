@@ -26,11 +26,12 @@ class TicketService
         }
 
         if ($q !== null && trim($q) !== '') {
-            // Escape LIKE wildcards so "50%" or "a_b" match literally.
-            $term = '%' . addcslashes(mb_strtolower(trim($q)), '\\%_') . '%';
+            // Escape LIKE wildcards so "50%" or "a_b" match literally. '!' is the escape
+            // character: unlike backslash it is portable across MySQL and SQLite.
+            $term = '%' . preg_replace('/[!%_]/', '!$0', mb_strtolower(trim($q))) . '%';
             $query->where(function ($w) use ($term) {
-                $w->whereRaw('LOWER(title) LIKE ?', [$term])
-                  ->orWhereRaw('LOWER(description) LIKE ?', [$term]);
+                $w->whereRaw("LOWER(title) LIKE ? ESCAPE '!'", [$term])
+                  ->orWhereRaw("LOWER(description) LIKE ? ESCAPE '!'", [$term]);
             });
         }
 
