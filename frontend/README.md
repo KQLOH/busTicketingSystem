@@ -16,7 +16,7 @@ The UI only displays the `category`, `priority`, `ai_summary` and `ai_source` re
 ## Pages
 | Page | File | What it does |
 |---|---|---|
-| Tickets | `index.html` | Create-ticket form (shows the AI result after creating), status filter, paginated list with priority column (urgent rows marked red), inline status/assignee dropdowns |
+| Tickets | `index.html` | Create-ticket form (shows the AI result after creating), status filter, paginated list with priority column (urgent rows marked red), inline status/assignee dropdowns. The Open / In progress / Completed / Total stat cards are buttons that filter the list by status (server-side `?status=`, back to page 1); click the active card again to clear, and the cards stay in sync with the dropdown |
 | Ticket detail | `ticket.html?id=ID` | Title, description, status, assignee, AI category/priority/summary/source (Gemini or keyword rules), Re-run AI analysis button, created time, status/assignee dropdowns |
 
 ## Folder structure

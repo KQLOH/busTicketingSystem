@@ -32,6 +32,11 @@ h1{font-family:var(--board);font-size:2rem;font-weight:600;line-height:1.15;marg
 .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
 .stats .card.stat{margin:0;border:0;border-radius:12px;padding:16px 20px;background:var(--bg);color:var(--ink)}
 .stats .stat .muted{color:inherit;opacity:.9;font-weight:600;text-transform:capitalize}
+.stats button.stat{font:inherit;text-align:left;width:100%;cursor:pointer;border:3px solid transparent;transition:transform .12s ease,box-shadow .12s ease,filter .12s ease}
+.stats button.stat:hover{transform:translateY(-2px);box-shadow:0 6px 14px rgba(0,0,0,.25);filter:brightness(1.06)}
+.stats button.stat:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.stats button.stat[aria-pressed="true"]{border-color:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.35),0 8px 18px rgba(0,0,0,.3);filter:brightness(1.12) saturate(1.1)}
+.stats:has(button.stat[aria-pressed="true"]:not([data-status=""])) button.stat[aria-pressed="false"]{opacity:.72}
 .stat b{display:block;font-family:var(--board);font-size:2.6rem;font-weight:600;line-height:1.05;font-variant-numeric:tabular-nums;margin-top:4px}
 .stats .stat:nth-child(1){--bg:var(--open);--ink:#fff}
 .stats .stat:nth-child(2){--bg:var(--progress);--ink:#2b1c00}
@@ -176,19 +181,30 @@ function loading(el, text) { el.className = 'msg'; el.replaceChildren(h('span', 
 async function loadStats() {
   const s = (await api('/stats')).data;
   $('stats').replaceChildren(...['open', 'in_progress', 'completed', 'total'].map(k =>
-    h('div', {class: 'card stat'}, h('span', {class: 'muted', text: label(k)}), h('b', {text: String(s[k])}))));
+    h('button', {type: 'button', class: 'card stat', 'data-status': k === 'total' ? '' : k, 'aria-pressed': 'false', onclick: () => cardClick(k === 'total' ? '' : k)},
+      h('span', {class: 'muted', text: label(k)}), h('b', {text: String(s[k])}))));
+  syncCards();
 }
 async function loadUsers() {
   users = (await api('/users?per_page=100')).data;
   for (const u of users) $('who').append(h('option', {value: u.id, text: u.name}));
 }
 let autoPicked = false;
+// Stat cards and the dropdown are two views of the same server-side filter.
+function syncCards() {
+  document.querySelectorAll('#stats button.stat').forEach(c => c.setAttribute('aria-pressed', String(c.dataset.status === $('filter').value)));
+}
+function setStatus(v) { $('filter').value = v; syncCards(); loadList().catch(e => say($('banner'), e.message, false)); }
+function cardClick(v) { setStatus(v === $('filter').value ? '' : v); } // active card again clears it
+
+let listRequest = 0;
 async function loadList() {
-  const st = $('filter').value, q = $('search').value.trim();
+  const st = $('filter').value, q = $('search').value.trim(), mine = ++listRequest;
   $('list').replaceChildren(h('div', {class: 'empty'}, h('span', {class: 'spin'}), 'Loading...'));
   const items = (await api('/tickets?per_page=100' + (st ? '&status=' + encodeURIComponent(st) : '') + (q ? '&q=' + encodeURIComponent(q) : ''))).data;
+  if (mine !== listRequest) return;
   if (!items.length) {
-    $('list').replaceChildren(h('div', {class: 'empty', text: (st || q) ? 'No tickets match your filters.' : 'No tickets yet - create the first one.'}));
+    $('list').replaceChildren(h('div', {class: 'empty', text: q ? 'No tickets match your search/filters.' : st ? 'No tickets with this status.' : 'No tickets yet - create the first one.'}));
     return;
   }
   $('list').replaceChildren(...items.map(t => h('div', {class: 'item' + (t.priority === 'urgent' ? ' urgent-item' : '') + (t.id === selected ? ' sel' : ''), tabindex: '0', onclick: () => select(t.id)},
@@ -268,7 +284,7 @@ $('form').onsubmit = async ev => {
   } catch (e) { say($('formMsg'), e.message, false); }
   finally { $('submit').disabled = false; }
 };
-$('filter').onchange = () => loadList().catch(e => say($('banner'), e.message, false));
+$('filter').onchange = () => setStatus($('filter').value);
 let searchTimer;
 $('search').oninput = () => {
   clearTimeout(searchTimer);

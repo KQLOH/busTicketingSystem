@@ -83,6 +83,13 @@ a { color: var(--teal); }
 
 .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-3); }
 .stat { border-radius: var(--radius-lg); padding: var(--space-4) var(--space-5); background: var(--stat-bg); color: var(--stat-ink); }
+/* cards are <button>s: reset the button look, then add click affordance */
+button.stat { font: inherit; text-align: left; width: 100%; cursor: pointer; border: 3px solid transparent; transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease; }
+button.stat:hover { transform: translateY(-2px); box-shadow: 0 6px 14px rgba(0, 0, 0, 0.25); filter: brightness(1.06); }
+button.stat:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+/* active filter: white border + stronger fill; the other cards fade back a little */
+button.stat[aria-pressed="true"] { border-color: #fff; box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.35), 0 8px 18px rgba(0, 0, 0, 0.3); filter: brightness(1.12) saturate(1.1); }
+.stats:has(button.stat[aria-pressed="true"]:not([data-status=""])) button.stat[aria-pressed="false"] { opacity: 0.72; }
 .stat-label { display: block; font-weight: 600; font-size: 0.9rem; opacity: 0.9; }
 .stat-value { display: block; font-family: var(--font-board); font-size: 2.75rem; font-weight: 600; line-height: 1.05; font-variant-numeric: tabular-nums; margin-top: var(--space-1); }
 .stats .stat:nth-child(1) { --stat-bg: var(--open);     --stat-ink: #fff; }
