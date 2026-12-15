@@ -26,11 +26,11 @@
         <h1 class="page-title">Ticket queue</h1>
         <p class="subtitle">Urgent tickets are marked red. AI sorts every new ticket by type and priority.</p>
       </div>
-      <section class="stats" aria-label="Ticket summary">
-        <div class="stat"><span class="stat-label">Open</span><strong class="stat-value" id="stat-open">-</strong></div>
-        <div class="stat"><span class="stat-label">In progress</span><strong class="stat-value" id="stat-in_progress">-</strong></div>
-        <div class="stat"><span class="stat-label">Completed</span><strong class="stat-value" id="stat-completed">-</strong></div>
-        <div class="stat"><span class="stat-label">Total</span><strong class="stat-value" id="stat-total">-</strong></div>
+      <section class="stats" aria-label="Ticket summary. Click a card to filter the list by status.">
+        <button type="button" class="stat" data-status="open" aria-pressed="false"><span class="stat-label">Open</span><strong class="stat-value" id="stat-open">-</strong></button>
+        <button type="button" class="stat" data-status="in_progress" aria-pressed="false"><span class="stat-label">In progress</span><strong class="stat-value" id="stat-in_progress">-</strong></button>
+        <button type="button" class="stat" data-status="completed" aria-pressed="false"><span class="stat-label">Completed</span><strong class="stat-value" id="stat-completed">-</strong></button>
+        <button type="button" class="stat" data-status="" aria-pressed="true"><span class="stat-label">Total</span><strong class="stat-value" id="stat-total">-</strong></button>
       </section>
     </div>
   </section>

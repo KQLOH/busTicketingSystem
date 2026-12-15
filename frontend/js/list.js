@@ -44,6 +44,7 @@ function ticketRow(t) {
       const who = res.data && res.data.assignee ? res.data.assignee : { name: assignSel.selectedOptions[0].text };
       assigneeCell.replaceChildren(assigneeView(who));
       showMessage(listMsg, "Ticket #" + t.id + " assigned.", true);
+      loadStats();
     } catch (e) {
       assignSel.value = lastAssignee; // revert
       showMessage(listMsg, errorText(e), false);
@@ -107,12 +108,37 @@ function renderPager(meta, links) {
   pagerEl.append(prev, h("span", { class: "muted", text: "Page " + cur + " of " + last }), next);
 }
 
+// Stat cards and the dropdown are two views of the same filter; keep them in sync.
+const statCards = document.querySelectorAll("button.stat");
+
+function syncCards() {
+  statCards.forEach((c) => c.setAttribute("aria-pressed", String(c.dataset.status === filterEl.value)));
+}
+
+// Server-side filter: sets ?status= and goes back to page 1 (a search text, if added later, is kept).
+function setStatus(value) {
+  filterEl.value = value;
+  syncCards();
+  loadList(1);
+}
+
+statCards.forEach((card) => {
+  card.addEventListener("click", () => {
+    const wanted = card.dataset.status;
+    setStatus(wanted === filterEl.value ? "" : wanted); // clicking the active card clears it
+  });
+});
+
+let listRequest = 0;
+
 async function loadList(page = 1) {
   currentPage = page;
+  const mine = ++listRequest; // ignore answers from older, slower requests
   listEl.replaceChildren(skeletonRows());
   pagerEl.replaceChildren();
   try {
     const res = await listTickets(filterEl.value, page);
+    if (mine !== listRequest) return;
     const items = res.data || [];
     if (!items.length) {
       listEl.replaceChildren(emptyState(filterEl.value ? "No tickets with this status" : "No tickets yet"));
@@ -122,6 +148,7 @@ async function loadList(page = 1) {
     listEl.replaceChildren(h("table", { class: "table" }, h("thead", {}, head), h("tbody", {}, ...items.map(ticketRow))));
     renderPager(res.meta, res.links);
   } catch (e) {
+    if (mine !== listRequest) return;
     listEl.replaceChildren(h("div", { class: "empty-state err", text: e.message }));
   }
 }
@@ -143,6 +170,7 @@ form.addEventListener("submit", async (ev) => {
     showMessage(formMsg, "Ticket #" + res.data.id + " created" + (ai ? ": " + ai : "") + ".", true);
     form.reset();
     filterEl.value = "";
+    syncCards();
     loadStats();
     await loadList(1);
   } catch (e) {
@@ -154,7 +182,7 @@ form.addEventListener("submit", async (ev) => {
   }
 });
 
-filterEl.addEventListener("change", () => loadList(1));
+filterEl.addEventListener("change", () => setStatus(filterEl.value));
 
 (async function init() {
   try {
