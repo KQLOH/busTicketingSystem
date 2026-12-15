@@ -9,7 +9,7 @@ class Ticket extends Model
 {
     protected $fillable = [
         'title', 'description', 'status', 'assigned_to',
-        'category', 'ai_summary', 'ai_source',
+        'category', 'priority', 'ai_summary', 'ai_source',
     ];
 
     public function assignee(): BelongsTo
