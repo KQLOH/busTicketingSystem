@@ -56,6 +56,11 @@ function assignTicket(id, assignedTo) {
   });
 }
 
+// Re-run the AI (LLM, or keyword rules as fallback) on an existing ticket.
+function reanalyzeTicket(id) {
+  return request("/tickets/" + encodeURIComponent(id) + "/ai-analyze", { method: "POST" });
+}
+
 function listUsers() {
   return request("/users?per_page=100");
 }

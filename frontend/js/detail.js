@@ -15,6 +15,24 @@ function renderTicket(t, users) {
   let lastStatus = t.status;
   let lastAssignee = assignSel.value;
   const statusBadgeBox = h("span", {}, statusBadge(t.status));
+
+  // Re-run AI: updates category, priority, summary and source in place (title is kept).
+  const aiBtn = h("button", { type: "button", class: "btn btn-outline btn-sm", text: "Re-run AI analysis" });
+  aiBtn.onclick = async () => {
+    aiBtn.disabled = true;
+    aiBtn.textContent = "Analysing...";
+    showLoading(detailMsg, "AI is analysing the ticket...");
+    try {
+      const res = await reanalyzeTicket(t.id);
+      clearMessage(detailMsg);
+      renderTicket(res.data, users);
+      toast("AI analysis updated: " + aiResultText(res.data) + ".", true);
+    } catch (e) {
+      showMessage(detailMsg, errorText(e), false);
+      aiBtn.disabled = false;
+      aiBtn.textContent = "Re-run AI analysis";
+    }
+  };
   const assigneeBox = h("span", {}, assigneeView(t.assignee));
 
   statusSel.onchange = async () => {
@@ -57,16 +75,24 @@ function renderTicket(t, users) {
       h("h2", { class: "section-label", text: "Description" }),
       h("div", { class: "pre", text: t.description }),
       h("div", { class: "ai-box" },
-        h("div", { class: "ai-box-head" }, h("span", { class: "ai-tag", text: "AI" }), h("span", { text: "AI summary" })),
-        h("p", { class: "ai-text" }, text(t.ai_summary)))),
+        h("div", { class: "ai-box-head" },
+          h("span", { class: "ai-tag", text: "AI" }), h("span", { text: "AI summary" }),
+          h("span", { class: "ai-box-source" }, aiSourceBadge(t.ai_source))),
+        h("p", { class: "ai-text" }, text(t.ai_summary)),
+        h("div", { class: "ai-box-tags" }, categoryBadge(t.category), priorityBadge(t.priority)),
+        t.ai_source === "rules"
+          ? h("p", { class: "ai-note", text: "The LLM was unavailable, so keyword rules were used. Re-run when it is back." })
+          : null,
+        h("div", { class: "ai-box-foot" }, aiBtn))),
     h("aside", { class: "card detail-meta", "aria-label": "Ticket details" },
       h("dl", {},
         row("Status", statusBadgeBox),
         row("Change status", statusSel),
         row("Assignee", assigneeBox),
         row("Assign to", assignSel),
+        row("AI priority", priorityBadge(t.priority)),
         row("AI category", categoryBadge(t.category)),
-        row("AI source", text(t.ai_source)),
+        row("AI source", aiSourceBadge(t.ai_source)),
         row("Created", text(formatDateTime(t.created_at))))));
 }
 
