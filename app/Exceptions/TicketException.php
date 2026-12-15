@@ -6,16 +6,11 @@ use Illuminate\Http\JsonResponse;
 use RuntimeException;
 
 /** Domain error that maps to an HTTP status and the standard {"message","errors"?} body. */
-class BookingException extends RuntimeException
+class TicketException extends RuntimeException
 {
     public function __construct(string $message, private int $status, private array $errors = [])
     {
         parent::__construct($message);
-    }
-
-    public static function seatTaken(string $seat): self
-    {
-        return new self("Seat {$seat} is already booked", 409);
     }
 
     public static function invalidTransition(string $from, string $to): self
@@ -27,7 +22,7 @@ class BookingException extends RuntimeException
 
     public static function alreadyAssigned(): self
     {
-        return new self('Booking already assigned', 409);
+        return new self('Ticket already assigned', 409);
     }
 
     public function render(): JsonResponse

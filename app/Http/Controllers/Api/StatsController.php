@@ -3,14 +3,14 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\Booking;
+use App\Models\Ticket;
 
 class StatsController extends Controller
 {
-    /** Booking counts per status. */
+    /** Ticket counts per status. */
     public function __invoke()
     {
-        $counts = Booking::query()
+        $counts = Ticket::query()
             ->selectRaw('status, count(*) as total')
             ->groupBy('status')
             ->pluck('total', 'status');

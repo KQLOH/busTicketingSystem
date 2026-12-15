@@ -2,7 +2,7 @@
 
 namespace Database\Seeders;
 
-use App\Models\Route;
+use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 
@@ -10,35 +10,34 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        User::factory(5)->create(); // staff
+        // 5 mock engineers
+        $engineers = collect([
+            ['Aiman Hakim',  'aiman@example.test'],
+            ['Bella Tan',    'bella@example.test'],
+            ['Chandran R.',  'chandran@example.test'],
+            ['Dewi Lestari', 'dewi@example.test'],
+            ['Ethan Lim',    'ethan@example.test'],
+        ])->map(fn ($u) => User::factory()->create(['name' => $u[0], 'email' => $u[1]]));
 
-        $routes = [
-            ['Kuala Lumpur', 'Penang',        240],
-            ['Kuala Lumpur', 'Johor Bahru',   270],
-            ['Kuala Lumpur', 'Ipoh',          135],
-            ['Kuala Lumpur', 'Malacca',       120],
-            ['Penang',       'Ipoh',          105],
-            ['Johor Bahru',  'Singapore',      60],
+        $tickets = [
+            ['Login page crashes on Safari',   'The login page throws an error and crashes on Safari 17 after entering the password.', 'in_progress', 0, 'bug'],
+            ['Add dark mode to dashboard',     'It would be nice to add a dark mode feature to the main dashboard.',                    'open',        null, 'feature'],
+            ['How do I export reports?',       'How can I export monthly reports to CSV? I cannot find the option.',                    'open',        null, 'question'],
+            ['Invoice PDF is broken',          'Downloaded invoice PDFs are broken and fail to open in any viewer.',                    'completed',   1, 'bug'],
+            ['Support SSO with Google',        'Please add support for Google SSO so staff do not need another password.',              'in_progress', 2, 'feature'],
+            ['Which plan includes the API?',   'Which subscription plan includes API access? Is there a rate limit?',                   'completed',   3, 'question'],
         ];
 
-        $times  = [[7, 30], [13, 0], [21, 15]];
-        $prices = [35.00, 38.50, 42.00];
-
-        foreach ($routes as $i => [$origin, $destination, $minutes]) {
-            $route = Route::create([
-                'origin'           => $origin,
-                'destination'      => $destination,
-                'duration_minutes' => $minutes,
+        foreach ($tickets as [$title, $desc, $status, $assignee, $category]) {
+            Ticket::create([
+                'title'       => $title,
+                'description' => $desc,
+                'status'      => $status,
+                'assigned_to' => $assignee !== null ? $engineers[$assignee]->id : null,
+                'category'    => $category,
+                'ai_summary'  => rtrim(strtok($desc, '.?!'), ' ') . '.',
+                'ai_source'   => 'rules',
             ]);
-
-            // 2 or 3 trips per route, from tomorrow on
-            foreach (array_slice($times, 0, 2 + ($i % 2)) as $j => [$h, $m]) {
-                $route->trips()->create([
-                    'departs_at' => now()->addDays($j + 1)->setTime($h, $m),
-                    'bus_number' => sprintf('BUS-%03d', $i * 10 + $j + 1),
-                    'price'      => $prices[$j] + $i,
-                ]);
-            }
         }
     }
 }

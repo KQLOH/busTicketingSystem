@@ -3,7 +3,6 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class StoreTicketRequest extends FormRequest
 {
@@ -12,14 +11,13 @@ class StoreTicketRequest extends FormRequest
         return true;
     }
 
+    // Title is optional: when empty it is generated from the description.
     public function rules(): array
     {
         return [
-            'title'       => ['required', 'string', 'min:5', 'max:150'],
+            'title'       => ['nullable', 'string', 'min:5', 'max:150'],
             'description' => ['required', 'string', 'min:10', 'max:5000'],
-            'priority'    => ['nullable', Rule::in(['low', 'medium', 'high', 'urgent'])],
-            'category'    => ['nullable', Rule::in(['billing', 'technical', 'account', 'other'])],
-            'user_id'     => ['required', 'integer', 'exists:users,id'],
+            'assigned_to' => ['nullable', 'integer', 'exists:users,id'],
         ];
     }
 }
