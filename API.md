@@ -1,10 +1,10 @@
-# AI Service Desk — Ticket API
+﻿# AI Service Desk â€” Ticket API
 
-Base URL `http://localhost:8001/api` · JSON in/out · send `Accept: application/json`
+Base URL `http://localhost:8000/api` Â· JSON in/out Â· send `Accept: application/json`
 (errors under `/api/*` are JSON regardless).
 
 Successful responses are wrapped as `{"data": ...}`. Lists are paginated Laravel-style
-(`data`, `links`, `meta`) and accept `?page=` and `?per_page=` (1–100, default 20).
+(`data`, `links`, `meta`) and accept `?page=` and `?per_page=` (1â€“100, default 20).
 
 ## Error format
 
@@ -26,7 +26,7 @@ Successful responses are wrapped as `{"data": ...}`. Lists are paginated Laravel
 | Field | Type | Notes |
 |-------|------|-------|
 | `id` | int | |
-| `title` | string | ≤150 chars; generated if not supplied on create |
+| `title` | string | â‰¤150 chars; generated if not supplied on create |
 | `description` | string | |
 | `status` | `open` \| `in_progress` \| `completed` | default `open` |
 | `category` | `bug` \| `feature` \| `question` \| null | set by AI |
@@ -37,17 +37,17 @@ Successful responses are wrapped as `{"data": ...}`. Lists are paginated Laravel
 
 ## Endpoints
 
-### POST /tickets → 201
+### POST /tickets â†’ 201
 | Field | Rules |
 |-------|-------|
-| `title` | optional, 5–150 chars. If empty, AI generates it |
-| `description` | required, 10–5000 chars |
+| `title` | optional, 5â€“150 chars. If empty, AI generates it |
+| `description` | required, 10â€“5000 chars |
 | `assigned_to` | optional, must be an existing user id (else 422) |
 
-AI runs on every create (category, summary, and title if missing). **Creation always succeeds even if AI fails** — see below.
+AI runs on every create (category, summary, and title if missing). **Creation always succeeds even if AI fails** â€” see below.
 
 ### GET /tickets
-Paginated, newest first. Optional `?status=open|in_progress|completed` (other values → 422). Each item includes `assignee`.
+Paginated, newest first. Optional `?status=open|in_progress|completed` (other values â†’ 422). Each item includes `assignee`.
 
 ### GET /tickets/{ticket}
 Single ticket. 404 if unknown.
@@ -61,12 +61,12 @@ Body `{"status": "..."}` (required, else 422). Allowed transitions:
 | in_progress | open, completed |
 | completed | in_progress |
 
-Anything else (same status, unknown value) → **400** with `message` and `errors.status`.
+Anything else (same status, unknown value) â†’ **400** with `message` and `errors.status`.
 
 ### POST /tickets/{ticket}/assign
-Body `{"assigned_to": <user id>}`. Unknown/missing user → **422**. Executed as
+Body `{"assigned_to": <user id>}`. Unknown/missing user â†’ **422**. Executed as
 `UPDATE tickets SET assigned_to = ? WHERE id = ? AND assigned_to IS NULL`; if no row changes the
-ticket is already assigned → **409** `{"message":"Ticket already assigned"}`. Assigning does not change status.
+ticket is already assigned â†’ **409** `{"message":"Ticket already assigned"}`. Assigning does not change status.
 
 ### POST /tickets/{ticket}/ai-analyze
 Re-runs the analyzer on the description and updates `category`, `ai_summary`, `ai_source`
@@ -86,10 +86,10 @@ title when none was given.
 1. If `LLM_ENABLED`, `LLM_API_KEY` and `LLM_API_URL` are set (plus `LLM_MODEL`; see `config/services.php`),
    the LLM is called with a **20 second timeout**. Its JSON reply is validated: `category` must be one of the three
    values and `summary` a non-empty string (a generated title shorter than 5 chars is replaced by a rule-based one).
-   Success → `ai_source = "llm"`.
-2. On **any** failure — disabled/unconfigured, timeout, connection or HTTP error, non-JSON or invalid output —
-   the analyzer falls back to keyword rules → `ai_source = "rules"`. The failure is only logged. The API call still
+   Success â†’ `ai_source = "llm"`.
+2. On **any** failure â€” disabled/unconfigured, timeout, connection or HTTP error, non-JSON or invalid output â€”
+   the analyzer falls back to keyword rules â†’ `ai_source = "rules"`. The failure is only logged. The API call still
    succeeds with the normal status code; clients never see an AI error.
-3. Rules: category by first keyword match in order bug (error, crash, broken, fail, cannot…) → feature (feature, add,
-   support for, would be nice, request…) → question (`?`, how, what, why…); default `question`. Summary is the first
-   sentence (≤120 chars); generated title is the first sentence (≤80 chars).
+3. Rules: category by first keyword match in order bug (error, crash, broken, fail, cannotâ€¦) â†’ feature (feature, add,
+   support for, would be nice, requestâ€¦) â†’ question (`?`, how, what, whyâ€¦); default `question`. Summary is the first
+   sentence (â‰¤120 chars); generated title is the first sentence (â‰¤80 chars).
