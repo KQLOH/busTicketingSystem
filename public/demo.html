@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bus Booking — Demo</title>
+<style>
+:root{--accent:#4f46e5;--bg:#f5f6fa;--card:#fff;--line:#e4e7ee;--text:#1c2233;--muted:#6b7385;--red:#b91c1c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,"Segoe UI",Arial,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:24px}
+h1{font-size:22px;margin:0 0 4px} h2{font-size:13px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin:0 0 10px}
+.muted{color:var(--muted)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:16px 0}
+@media(max-width:800px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:16px}
+.stat b{display:block;font-size:24px}
+.item{padding:8px 10px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;cursor:pointer}
+.item:hover{border-color:var(--accent)} .item.sel{border-color:var(--accent);background:#eef2ff}
+.seats{display:grid;grid-template-columns:repeat(5,44px);gap:6px;justify-content:start}
+.seat{height:34px;border:1px solid var(--line);border-radius:6px;background:#fff;cursor:pointer;font-size:12px}
+.seat.sel{background:var(--accent);color:#fff;border-color:var(--accent)}
+.seat.taken{background:#e8ebf1;color:#9aa1b2;cursor:not-allowed;text-decoration:line-through}
+.aisle{grid-column:auto}
+input,textarea,select,button{font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:6px}
+input,textarea{width:100%;margin-bottom:8px}
+button.primary{background:var(--accent);color:#fff;border-color:var(--accent);cursor:pointer}
+button:disabled{opacity:.5;cursor:not-allowed}
+table{width:100%;border-collapse:collapse} th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--muted);text-transform:uppercase}
+.badge{padding:2px 8px;border-radius:99px;font-size:12px;font-weight:600}
+.open{background:#dbeafe;color:#1d4ed8}.in_progress{background:#fef3c7;color:#b45309}.completed{background:#dcfce7;color:#15803d}
+.msg{margin:8px 0;min-height:20px}.err{color:var(--red)}.ok{color:#15803d}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Bus Ticket Booking</h1>
+  <div class="muted">Demo client for <code>/api</code></div>
+  <div class="stats" id="stats"></div>
+
+  <div class="grid">
+    <div class="card"><h2>1. Route</h2><div id="routes"></div><h2 style="margin-top:14px">2. Trip</h2><div id="trips" class="muted">Pick a route</div></div>
+    <div class="card">
+      <h2>3. Seats <span id="seatInfo" class="muted"></span></h2>
+      <div id="seats" class="muted">Pick a trip</div>
+      <h2 style="margin-top:14px">4. Passenger</h2>
+      <input id="name" placeholder="Customer name">
+      <textarea id="notes" rows="2" placeholder="Notes (optional)"></textarea>
+      <button class="primary" id="book" disabled>Book selected seats</button>
+      <div id="msg" class="msg"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Bookings
+      <select id="filter" style="float:right"><option value="">All statuses</option><option>open</option><option>in_progress</option><option>completed</option></select>
+    </h2>
+    <table><thead><tr><th>#</th><th>Customer</th><th>Route</th><th>Departs / Bus</th><th>Seats</th><th>Status</th><th>Assignee</th><th>AI</th></tr></thead>
+    <tbody id="rows"></tbody></table>
+  </div>
+</div>
+<script>
+const API = '/api';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let users = [], trip = null, picked = new Set();
+
+async function api(path, opts = {}) {
+  const res = await fetch(API + path, {
+    ...opts,
+    headers: {'Accept': 'application/json', 'Content-Type': 'application/json'},
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(json.message || res.statusText), {json, status: res.status});
+  return json;
+}
+function say(text, ok) { $('msg').textContent = text; $('msg').className = 'msg ' + (ok ? 'ok' : 'err'); }
+const fmt = d => new Date(d).toLocaleString([], {dateStyle: 'medium', timeStyle: 'short'});
+
+async function loadStats() {
+  const s = (await api('/stats')).data;
+  $('stats').innerHTML = ['open', 'in_progress', 'completed', 'total'].map(k =>
+    `<div class="card stat"><span class="muted">${k.replace('_', ' ')}</span><b>${s[k]}</b></div>`).join('');
+}
+async function loadRoutes() {
+  const rs = (await api('/routes?per_page=100')).data;
+  $('routes').innerHTML = rs.map(r => `<div class="item" data-id="${r.id}">${esc(r.origin)} → ${esc(r.destination)}
+    <span class="muted">· ${Math.floor(r.duration_minutes / 60)}h ${r.duration_minutes % 60}m</span></div>`).join('');
+  $('routes').querySelectorAll('.item').forEach(el => el.onclick = () => pickRoute(el));
+}
+async function pickRoute(el) {
+  $('routes').querySelectorAll('.item').forEach(x => x.classList.toggle('sel', x === el));
+  trip = null; picked.clear(); renderSeats([]);
+  const ts = (await api(`/routes/${el.dataset.id}/trips?per_page=100`)).data;
+  $('trips').innerHTML = ts.map(t => `<div class="item" data-id="${t.id}">${fmt(t.departs_at)}
+    <span class="muted">· ${esc(t.bus_number)} · RM ${esc(t.price)}</span></div>`).join('');
+  $('trips').querySelectorAll('.item').forEach(x => x.onclick = () => pickTrip(x));
+}
+async function pickTrip(el) {
+  $('trips').querySelectorAll('.item').forEach(x => x.classList.toggle('sel', x === el));
+  trip = el.dataset.id; picked.clear(); await refreshSeats();
+}
+async function refreshSeats() {
+  const taken = (await api(`/trips/${trip}/seats`)).data;
+  renderSeats(taken);
+}
+function renderSeats(taken) {
+  if (!trip) { $('seats').innerHTML = 'Pick a trip'; updateBook(); return; }
+  let html = '<div class="seats">';
+  for (let row = 1; row <= 10; row++) for (const c of 'ABCD') {
+    const l = row + c, isTaken = taken.includes(l);
+    html += `<button class="seat ${isTaken ? 'taken' : ''} ${picked.has(l) ? 'sel' : ''}" data-l="${l}" ${isTaken ? 'disabled' : ''}>${l}</button>`;
+  }
+  $('seats').innerHTML = html + '</div>';
+  $('seats').querySelectorAll('.seat:not(.taken)').forEach(b => b.onclick = () => {
+    const l = b.dataset.l;
+    if (picked.has(l)) picked.delete(l);
+    else if (picked.size < 5) picked.add(l);
+    else return say('Maximum 5 seats per booking', false);
+    b.classList.toggle('sel'); updateBook();
+  });
+  updateBook();
+}
+function updateBook() {
+  $('seatInfo').textContent = picked.size ? `(${[...picked].join(', ')})` : '';
+  $('book').disabled = !trip || picked.size === 0;
+}
+$('book').onclick = async () => {
+  try {
+    const b = (await api('/bookings', {method: 'POST', body: {
+      trip_id: +trip, customer_name: $('name').value, seats: [...picked], notes: $('notes').value || null,
+    }})).data;
+    say(`Booked #${b.id}: ${b.seats.join(', ')}`, true);
+    picked.clear(); $('notes').value = '';
+    await Promise.all([refreshSeats(), loadBookings(), loadStats()]);
+  } catch (e) {
+    const first = e.json?.errors ? Object.values(e.json.errors)[0][0] : e.message;
+    say(e.status === 409 ? e.message : first, false);
+    if (e.status === 409) refreshSeats();
+  }
+};
+async function loadBookings() {
+  const st = $('filter').value;
+  const bs = (await api('/bookings?per_page=100' + (st ? '&status=' + st : ''))).data;
+  $('rows').innerHTML = bs.map(b => `<tr>
+    <td>${b.id}</td><td>${esc(b.customer_name)}<div class="muted">${esc(b.notes)}</div></td>
+    <td>${esc(b.route.origin)} → ${esc(b.route.destination)}</td>
+    <td>${fmt(b.trip.departs_at)}<div class="muted">${esc(b.trip.bus_number)}</div></td>
+    <td>${b.seats.map(esc).join(', ')}</td>
+    <td><span class="badge ${b.status}">${b.status.replace('_', ' ')}</span><br>
+      <select data-status="${b.id}">${['open', 'in_progress', 'completed'].map(s =>
+        `<option ${s === b.status ? 'selected' : ''}>${s}</option>`).join('')}</select></td>
+    <td>${b.assignee ? esc(b.assignee.name) : `<select data-assign="${b.id}"><option value="">Assign…</option>${
+      users.map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join('')}</select>`}</td>
+    <td>${b.ai_category ? `<b>${esc(b.ai_category)}</b> <span class="muted">(${esc(b.ai_source)})</span><div class="muted">${esc(b.ai_summary)}</div>` : '<span class="muted">—</span>'}</td>
+  </tr>`).join('') || '<tr><td colspan="8" class="muted">No bookings</td></tr>';
+  $('rows').querySelectorAll('[data-status]').forEach(s => s.onchange = async () => {
+    try { await api('/bookings/' + s.dataset.status, {method: 'PATCH', body: {status: s.value}}); }
+    catch (e) { say(e.message, false); }
+    loadBookings(); loadStats();
+  });
+  $('rows').querySelectorAll('[data-assign]').forEach(s => s.onchange = async () => {
+    if (!s.value) return;
+    try { await api(`/bookings/${s.dataset.assign}/assign`, {method: 'POST', body: {assigned_to: +s.value}}); }
+    catch (e) { say(e.message, false); }
+    loadBookings();
+  });
+}
+$('filter').onchange = loadBookings;
+(async () => {
+  users = (await api('/users?per_page=100')).data;
+  await Promise.all([loadStats(), loadRoutes(), loadBookings()]);
+})().catch(e => say(e.message, false));
+</script>
+</body>
+</html>

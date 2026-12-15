@@ -35,4 +35,11 @@ return [
         ],
     ],
 
+    'llm' => [
+        'enabled' => env('LLM_ENABLED', false),
+        'key'     => env('LLM_API_KEY'),
+        'url'     => env('LLM_API_URL'),
+        'model'   => env('LLM_MODEL'),
+    ],
+
 ];
