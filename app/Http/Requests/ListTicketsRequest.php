@@ -4,7 +4,7 @@ namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
 
-class ListBookingsRequest extends FormRequest
+class ListTicketsRequest extends FormRequest
 {
     public function authorize(): bool
     {

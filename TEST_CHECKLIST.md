@@ -1,18 +1,20 @@
 # Manual Test Checklist
 
-Run `php artisan migrate:fresh --seed` and `php artisan serve --port=8001` first.
-Use `B=http://localhost:8001/api` and headers `-H "Accept: application/json" -H "Content-Type: application/json"`.
+Setup: `php artisan migrate:fresh --seed` then `php artisan serve --port=8001`.
+`B=http://localhost:8001/api`, headers `-H "Accept: application/json" -H "Content-Type: application/json"`.
+Seed data: 5 engineers (ids 1–5), 6 tickets (ids 1–6; mixed statuses, some assigned).
 
-- [ ] **Valid booking** — `POST $B/bookings -d '{"trip_id":1,"customer_name":"Alice","seats":["1A","1B"],"notes":"Please refund my ticket"}'`
-      → 201, `status:"open"`, seats `["1A","1B"]`, route/trip info present. `GET $B/trips/1/seats` lists 1A, 1B.
-- [ ] **Invalid seat format** — seats `["11A","1E","A1"]` → 422 with `errors.seats.0…`. Also try 6 seats, empty array, duplicate `["3A","3A"]`, `customer_name:"E"`, `trip_id:999` → all 422.
-- [ ] **Duplicate seat 409** — repeat the valid booking for trip 1 with seat `1A` → 409 `{"message":"Seat 1A is already booked"}`. Booking with `["2A","1A"]` must also 409 and `2A` must NOT appear in `/trips/1/seats` (rollback). Same seat on trip 2 → 201.
-- [ ] **Concurrency** — fire ~6 parallel POSTs for one seat → exactly one 201, rest 409.
-- [ ] **Invalid transition 400** — new booking (`open`) `PATCH {"status":"completed"}` → 400 with `message` and `errors.status`. Valid chain: open→in_progress→completed→in_progress → 200; completed→open → 400.
-- [ ] **Assign** — `POST $B/bookings/1/assign -d '{"assigned_to":2}'` → 200, `assignee:{id:2,name}`. Second assign (any user) → 409.
-- [ ] **Assign nonexistent user** — `{"assigned_to":999}` → 422.
-- [ ] **AI success** (LLM configured in `.env`) — create a booking with notes "I want to change to a later bus" → `ai_source:"llm"`, valid `ai_category`, `ai_summary` set. `POST $B/bookings/{id}/ai-analyze` → same.
-- [ ] **AI failure fallback** — start the server with a broken URL, e.g. `LLM_API_URL=http://127.0.0.1:9/x php artisan serve --port=8001` (or set `LLM_ENABLED=false`), create a booking with notes "Need money back" → still 201, `ai_source:"rules"`, `ai_category:"refund"`.
-- [ ] **No notes** — booking without notes → `ai_*` all null; `POST …/ai-analyze` → 200 with "AI analysis skipped" message.
-- [ ] **Lists/stats** — `GET /routes`, `/routes/1/trips`, `/bookings?status=open`, `/bookings?status=bogus` (422), `/users`, `/stats` return expected shapes; `/stats` counts match.
-- [ ] **Demo page** — open `http://localhost:8001/demo.html`: pick route → trip → seats, book, see it in the table; change status, assign.
+- [ ] **Valid create** — `POST $B/tickets -d '{"description":"The checkout page crashes with an error when I click pay."}'`
+      → 201, `status:"open"`, generated `title`, `category:"bug"`, `ai_summary` set, `ai_source` `llm` or `rules`, `assignee:null`.
+      With `"title":"Checkout crash"` and `"assigned_to":2` → the given title kept, assignee `{id:2,…}`.
+- [ ] **Invalid create 422** — `{}` (description required); `{"description":"short"}` (min 10); `{"title":"abc","description":"long enough text here"}` (title min 5); `{"description":"long enough text here","assigned_to":999}` → each 422 with `message` + `errors`.
+- [ ] **Invalid transition 400** — `PATCH $B/tickets/<open id> -d '{"status":"completed"}'` → 400 with `message` and `errors.status`. Also completed→open and `{"status":"foo"}` → 400. Valid: open→in_progress→completed→in_progress→open → 200. Missing `status` → 422.
+- [ ] **Assign** — `POST $B/tickets/2/assign -d '{"assigned_to":2}'` (ticket 2 is unassigned) → 200, `assignee:{id:2,name}`.
+- [ ] **Assign nonexistent user 422** — `{"assigned_to":999}` → 422.
+- [ ] **Assign twice 409** — assign the same ticket again (any user) → 409 `{"message":"Ticket already assigned"}`; assignee unchanged.
+- [ ] **AI success** (LLM configured in `.env`) — create or `POST $B/tickets/1/ai-analyze` → `ai_source:"llm"`, `category` ∈ bug|feature|question, one-sentence `ai_summary`.
+- [ ] **AI failure falls back to rules** — start the server with a dead URL as a process variable only:
+      PowerShell `$env:LLM_API_URL='http://127.0.0.1:9/x'; php artisan serve --port=8001` (bash: `LLM_API_URL=… php artisan serve --port=8001`).
+      Create a ticket without a title → still **201**, `ai_source:"rules"`, a generated title and a category. `ai-analyze` → 200 with `ai_source:"rules"`.
+- [ ] **Lists/stats** — `GET /tickets`, `/tickets?status=open`, `/tickets?status=bogus` (422), `/tickets/999` (404 JSON), `/users`, `/stats` (counts add up to `total`).
+- [ ] **Demo page** — open `http://localhost:8001/demo.html`: list, create form, select a ticket → detail panel; change status (invalid moves show an error), assign, AI category/summary visible, empty state with a filter that matches nothing.

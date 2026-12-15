@@ -1,179 +1,193 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bus Booking — Demo</title>
+<title>AI Service Desk â€” Demo</title>
 <style>
-:root{--accent:#4f46e5;--bg:#f5f6fa;--card:#fff;--line:#e4e7ee;--text:#1c2233;--muted:#6b7385;--red:#b91c1c}
+:root{--accent:#4f46e5;--bg:#f5f6fa;--card:#fff;--line:#e4e7ee;--text:#1c2233;--muted:#6b7385;--red:#b91c1c;--green:#15803d}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,"Segoe UI",Arial,sans-serif}
 .wrap{max-width:1180px;margin:0 auto;padding:24px}
 h1{font-size:22px;margin:0 0 4px} h2{font-size:13px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin:0 0 10px}
 .muted{color:var(--muted)}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:16px 0}
-@media(max-width:800px){.grid{grid-template-columns:1fr}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
-.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:16px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0}
 .stat b{display:block;font-size:24px}
-.item{padding:8px 10px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;cursor:pointer}
+.cols{display:grid;grid-template-columns:1.5fr 1fr;gap:16px;align-items:start}
+@media(max-width:860px){.cols{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.item{padding:10px;border:1px solid var(--line);border-radius:8px;margin-bottom:8px;cursor:pointer}
 .item:hover{border-color:var(--accent)} .item.sel{border-color:var(--accent);background:#eef2ff}
-.seats{display:grid;grid-template-columns:repeat(5,44px);gap:6px;justify-content:start}
-.seat{height:34px;border:1px solid var(--line);border-radius:6px;background:#fff;cursor:pointer;font-size:12px}
-.seat.sel{background:var(--accent);color:#fff;border-color:var(--accent)}
-.seat.taken{background:#e8ebf1;color:#9aa1b2;cursor:not-allowed;text-decoration:line-through}
-.aisle{grid-column:auto}
+.item .t{font-weight:600}
+label{display:block;font-size:12px;color:var(--muted);margin:8px 0 3px}
 input,textarea,select,button{font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:6px}
-input,textarea{width:100%;margin-bottom:8px}
-button.primary{background:var(--accent);color:#fff;border-color:var(--accent);cursor:pointer}
-button:disabled{opacity:.5;cursor:not-allowed}
-table{width:100%;border-collapse:collapse} th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
-th{font-size:12px;color:var(--muted);text-transform:uppercase}
-.badge{padding:2px 8px;border-radius:99px;font-size:12px;font-weight:600}
+input,textarea{width:100%} select{max-width:100%}
+button.primary{background:var(--accent);color:#fff;border-color:var(--accent);cursor:pointer;margin-top:10px}
+button:disabled,select:disabled{opacity:.5;cursor:not-allowed}
+.badge{padding:2px 8px;border-radius:99px;font-size:12px;font-weight:600;white-space:nowrap}
 .open{background:#dbeafe;color:#1d4ed8}.in_progress{background:#fef3c7;color:#b45309}.completed{background:#dcfce7;color:#15803d}
-.msg{margin:8px 0;min-height:20px}.err{color:var(--red)}.ok{color:#15803d}
+.cat{background:#f3e8ff;color:#7e22ce}
+.msg{margin:8px 0;min-height:20px;font-weight:500}.err{color:var(--red)}.ok{color:var(--green)}
+.empty{text-align:center;padding:24px;color:var(--muted)}
+.spin{display:inline-block;width:12px;height:12px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:s .7s linear infinite;vertical-align:-2px;margin-right:6px}
+@keyframes s{to{transform:rotate(360deg)}}
+dl{margin:0} dt{font-size:12px;color:var(--muted);margin-top:10px} dd{margin:2px 0 0;white-space:pre-wrap}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>Bus Ticket Booking</h1>
+  <h1>AI Service Desk</h1>
   <div class="muted">Demo client for <code>/api</code></div>
   <div class="stats" id="stats"></div>
+  <div id="banner" class="msg" role="status"></div>
 
-  <div class="grid">
-    <div class="card"><h2>1. Route</h2><div id="routes"></div><h2 style="margin-top:14px">2. Trip</h2><div id="trips" class="muted">Pick a route</div></div>
-    <div class="card">
-      <h2>3. Seats <span id="seatInfo" class="muted"></span></h2>
-      <div id="seats" class="muted">Pick a trip</div>
-      <h2 style="margin-top:14px">4. Passenger</h2>
-      <input id="name" placeholder="Customer name">
-      <textarea id="notes" rows="2" placeholder="Notes (optional)"></textarea>
-      <button class="primary" id="book" disabled>Book selected seats</button>
-      <div id="msg" class="msg"></div>
+  <div class="cols">
+    <div>
+      <div class="card">
+        <div class="row"><h2 style="margin:0">Tickets</h2>
+          <select id="filter" aria-label="Filter by status">
+            <option value="">All statuses</option><option value="open">open</option>
+            <option value="in_progress">in progress</option><option value="completed">completed</option>
+          </select></div>
+        <div id="list" style="margin-top:12px"></div>
+      </div>
     </div>
-  </div>
-
-  <div class="card">
-    <h2>Bookings
-      <select id="filter" style="float:right"><option value="">All statuses</option><option>open</option><option>in_progress</option><option>completed</option></select>
-    </h2>
-    <table><thead><tr><th>#</th><th>Customer</th><th>Route</th><th>Departs / Bus</th><th>Seats</th><th>Status</th><th>Assignee</th><th>AI</th></tr></thead>
-    <tbody id="rows"></tbody></table>
+    <div>
+      <div class="card">
+        <h2>New ticket</h2>
+        <form id="form">
+          <label for="title">Title (optional â€” AI generates one)</label>
+          <input id="title" maxlength="150">
+          <label for="desc">Description</label>
+          <textarea id="desc" rows="4" maxlength="5000" required></textarea>
+          <label for="who">Assign to (optional)</label>
+          <select id="who"><option value="">Unassigned</option></select>
+          <div><button class="primary" id="submit" type="submit">Create ticket</button></div>
+        </form>
+        <div id="formMsg" class="msg" role="status"></div>
+      </div>
+      <div class="card" id="detail"><h2>Details</h2><div class="muted">Select a ticket</div></div>
+    </div>
   </div>
 </div>
 <script>
 const API = '/api';
+const STATUSES = ['open', 'in_progress', 'completed'];
 const $ = id => document.getElementById(id);
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let users = [], trip = null, picked = new Set();
+let users = [], selected = null;
+
+// Build DOM nodes with textContent only â€” user data is never parsed as markup.
+function h(tag, props = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === 'class') el.className = v; else if (k === 'text') el.textContent = v;
+    else if (k.startsWith('on')) el[k] = v; else el.setAttribute(k, v);
+  }
+  for (const kid of kids) if (kid != null) el.append(kid);
+  return el;
+}
+const label = s => s.replace('_', ' ');
+const badge = s => h('span', {class: 'badge ' + s, text: label(s)});
 
 async function api(path, opts = {}) {
   const res = await fetch(API + path, {
-    ...opts,
+    method: opts.method || 'GET',
     headers: {'Accept': 'application/json', 'Content-Type': 'application/json'},
     body: opts.body ? JSON.stringify(opts.body) : undefined,
   });
   const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error(json.message || res.statusText), {json, status: res.status});
+  if (!res.ok) {
+    const first = json.errors ? Object.values(json.errors)[0][0] : null;
+    throw Object.assign(new Error(first || json.message || res.statusText), {status: res.status});
+  }
   return json;
 }
-function say(text, ok) { $('msg').textContent = text; $('msg').className = 'msg ' + (ok ? 'ok' : 'err'); }
-const fmt = d => new Date(d).toLocaleString([], {dateStyle: 'medium', timeStyle: 'short'});
+function say(el, text, ok) { el.textContent = text; el.className = 'msg ' + (ok ? 'ok' : 'err'); }
+function loading(el, text) { el.className = 'msg'; el.replaceChildren(h('span', {class: 'spin'}), text); }
 
 async function loadStats() {
   const s = (await api('/stats')).data;
-  $('stats').innerHTML = ['open', 'in_progress', 'completed', 'total'].map(k =>
-    `<div class="card stat"><span class="muted">${k.replace('_', ' ')}</span><b>${s[k]}</b></div>`).join('');
+  $('stats').replaceChildren(...['open', 'in_progress', 'completed', 'total'].map(k =>
+    h('div', {class: 'card stat'}, h('span', {class: 'muted', text: label(k)}), h('b', {text: String(s[k])}))));
 }
-async function loadRoutes() {
-  const rs = (await api('/routes?per_page=100')).data;
-  $('routes').innerHTML = rs.map(r => `<div class="item" data-id="${r.id}">${esc(r.origin)} → ${esc(r.destination)}
-    <span class="muted">· ${Math.floor(r.duration_minutes / 60)}h ${r.duration_minutes % 60}m</span></div>`).join('');
-  $('routes').querySelectorAll('.item').forEach(el => el.onclick = () => pickRoute(el));
-}
-async function pickRoute(el) {
-  $('routes').querySelectorAll('.item').forEach(x => x.classList.toggle('sel', x === el));
-  trip = null; picked.clear(); renderSeats([]);
-  const ts = (await api(`/routes/${el.dataset.id}/trips?per_page=100`)).data;
-  $('trips').innerHTML = ts.map(t => `<div class="item" data-id="${t.id}">${fmt(t.departs_at)}
-    <span class="muted">· ${esc(t.bus_number)} · RM ${esc(t.price)}</span></div>`).join('');
-  $('trips').querySelectorAll('.item').forEach(x => x.onclick = () => pickTrip(x));
-}
-async function pickTrip(el) {
-  $('trips').querySelectorAll('.item').forEach(x => x.classList.toggle('sel', x === el));
-  trip = el.dataset.id; picked.clear(); await refreshSeats();
-}
-async function refreshSeats() {
-  const taken = (await api(`/trips/${trip}/seats`)).data;
-  renderSeats(taken);
-}
-function renderSeats(taken) {
-  if (!trip) { $('seats').innerHTML = 'Pick a trip'; updateBook(); return; }
-  let html = '<div class="seats">';
-  for (let row = 1; row <= 10; row++) for (const c of 'ABCD') {
-    const l = row + c, isTaken = taken.includes(l);
-    html += `<button class="seat ${isTaken ? 'taken' : ''} ${picked.has(l) ? 'sel' : ''}" data-l="${l}" ${isTaken ? 'disabled' : ''}>${l}</button>`;
-  }
-  $('seats').innerHTML = html + '</div>';
-  $('seats').querySelectorAll('.seat:not(.taken)').forEach(b => b.onclick = () => {
-    const l = b.dataset.l;
-    if (picked.has(l)) picked.delete(l);
-    else if (picked.size < 5) picked.add(l);
-    else return say('Maximum 5 seats per booking', false);
-    b.classList.toggle('sel'); updateBook();
-  });
-  updateBook();
-}
-function updateBook() {
-  $('seatInfo').textContent = picked.size ? `(${[...picked].join(', ')})` : '';
-  $('book').disabled = !trip || picked.size === 0;
-}
-$('book').onclick = async () => {
-  try {
-    const b = (await api('/bookings', {method: 'POST', body: {
-      trip_id: +trip, customer_name: $('name').value, seats: [...picked], notes: $('notes').value || null,
-    }})).data;
-    say(`Booked #${b.id}: ${b.seats.join(', ')}`, true);
-    picked.clear(); $('notes').value = '';
-    await Promise.all([refreshSeats(), loadBookings(), loadStats()]);
-  } catch (e) {
-    const first = e.json?.errors ? Object.values(e.json.errors)[0][0] : e.message;
-    say(e.status === 409 ? e.message : first, false);
-    if (e.status === 409) refreshSeats();
-  }
-};
-async function loadBookings() {
-  const st = $('filter').value;
-  const bs = (await api('/bookings?per_page=100' + (st ? '&status=' + st : ''))).data;
-  $('rows').innerHTML = bs.map(b => `<tr>
-    <td>${b.id}</td><td>${esc(b.customer_name)}<div class="muted">${esc(b.notes)}</div></td>
-    <td>${esc(b.route.origin)} → ${esc(b.route.destination)}</td>
-    <td>${fmt(b.trip.departs_at)}<div class="muted">${esc(b.trip.bus_number)}</div></td>
-    <td>${b.seats.map(esc).join(', ')}</td>
-    <td><span class="badge ${b.status}">${b.status.replace('_', ' ')}</span><br>
-      <select data-status="${b.id}">${['open', 'in_progress', 'completed'].map(s =>
-        `<option ${s === b.status ? 'selected' : ''}>${s}</option>`).join('')}</select></td>
-    <td>${b.assignee ? esc(b.assignee.name) : `<select data-assign="${b.id}"><option value="">Assign…</option>${
-      users.map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join('')}</select>`}</td>
-    <td>${b.ai_category ? `<b>${esc(b.ai_category)}</b> <span class="muted">(${esc(b.ai_source)})</span><div class="muted">${esc(b.ai_summary)}</div>` : '<span class="muted">—</span>'}</td>
-  </tr>`).join('') || '<tr><td colspan="8" class="muted">No bookings</td></tr>';
-  $('rows').querySelectorAll('[data-status]').forEach(s => s.onchange = async () => {
-    try { await api('/bookings/' + s.dataset.status, {method: 'PATCH', body: {status: s.value}}); }
-    catch (e) { say(e.message, false); }
-    loadBookings(); loadStats();
-  });
-  $('rows').querySelectorAll('[data-assign]').forEach(s => s.onchange = async () => {
-    if (!s.value) return;
-    try { await api(`/bookings/${s.dataset.assign}/assign`, {method: 'POST', body: {assigned_to: +s.value}}); }
-    catch (e) { say(e.message, false); }
-    loadBookings();
-  });
-}
-$('filter').onchange = loadBookings;
-(async () => {
+async function loadUsers() {
   users = (await api('/users?per_page=100')).data;
-  await Promise.all([loadStats(), loadRoutes(), loadBookings()]);
-})().catch(e => say(e.message, false));
+  for (const u of users) $('who').append(h('option', {value: u.id, text: u.name}));
+}
+async function loadList() {
+  const st = $('filter').value;
+  $('list').replaceChildren(h('div', {class: 'empty'}, h('span', {class: 'spin'}), 'Loadingâ€¦'));
+  const items = (await api('/tickets?per_page=100' + (st ? '&status=' + encodeURIComponent(st) : ''))).data;
+  if (!items.length) {
+    $('list').replaceChildren(h('div', {class: 'empty', text: st ? 'No tickets with this status.' : 'No tickets yet â€” create the first one.'}));
+    return;
+  }
+  $('list').replaceChildren(...items.map(t => h('div', {class: 'item' + (t.id === selected ? ' sel' : ''), tabindex: '0', onclick: () => select(t.id)},
+    h('div', {class: 'row'}, h('span', {class: 't', text: t.title}), badge(t.status)),
+    h('div', {class: 'muted', text: t.assignee ? 'Assigned to ' + t.assignee.name : 'Unassigned'}))));
+}
+async function select(id) {
+  selected = id;
+  $('detail').replaceChildren(h('h2', {text: 'Details'}), h('div', {class: 'muted'}, h('span', {class: 'spin'}), 'Loadingâ€¦'));
+  try { renderDetail((await api('/tickets/' + id)).data); loadList(); }
+  catch (e) { $('detail').replaceChildren(h('h2', {text: 'Details'}), h('div', {class: 'msg err', text: e.message})); }
+}
+function renderDetail(t) {
+  const msg = h('div', {class: 'msg', role: 'status'});
+  const act = async (fn, okText) => {
+    loading(msg, 'Savingâ€¦');
+    try { renderDetail(await fn()); say($('detail').querySelector('.msg'), okText, true); loadList(); loadStats(); }
+    catch (e) { say(msg, e.message, false); loadList(); }
+  };
+
+  const statusSel = h('select', {'aria-label': 'Status'}, ...STATUSES.map(s => {
+    const o = h('option', {value: s, text: label(s)}); o.selected = s === t.status; return o;
+  }));
+  statusSel.onchange = () => act(async () => (await api('/tickets/' + t.id, {method: 'PATCH', body: {status: statusSel.value}})).data, 'Status updated');
+
+  const assignSel = h('select', {'aria-label': 'Assignee'}, h('option', {value: '', text: 'Unassigned'}),
+    ...users.map(u => { const o = h('option', {value: u.id, text: u.name}); o.selected = t.assignee?.id === u.id; return o; }));
+  if (t.assignee) assignSel.disabled = true; // already assigned: API returns 409 for re-assignment
+  assignSel.onchange = () => { if (assignSel.value) act(async () => (await api(`/tickets/${t.id}/assign`, {method: 'POST', body: {assigned_to: +assignSel.value}})).data, 'Assigned'); };
+
+  const aiBtn = h('button', {type: 'button', text: 'Re-run AI analysis'});
+  aiBtn.onclick = () => { aiBtn.disabled = true; act(async () => (await api(`/tickets/${t.id}/ai-analyze`, {method: 'POST'})).data, 'AI analysis updated'); };
+
+  $('detail').replaceChildren(
+    h('h2', {text: 'Details'}),
+    h('div', {class: 'row'}, h('b', {text: t.title}), badge(t.status)),
+    h('dl', {},
+      h('dt', {text: 'Description'}), h('dd', {text: t.description}),
+      h('dt', {text: 'Status'}), h('dd', {}, statusSel),
+      h('dt', {text: t.assignee ? 'Assignee (locked once assigned)' : 'Assignee'}), h('dd', {}, assignSel),
+      h('dt', {text: 'AI category'}), h('dd', {}, t.category ? h('span', {class: 'badge cat', text: t.category}) : h('span', {class: 'muted', text: 'not analysed'})),
+      h('dt', {text: 'AI summary'}), h('dd', {text: t.ai_summary || 'â€”'}),
+      h('dt', {text: 'AI source'}), h('dd', {text: t.ai_source || 'â€”'})),
+    h('div', {style: 'margin-top:12px'}, aiBtn),
+    msg);
+}
+
+$('form').onsubmit = async ev => {
+  ev.preventDefault();
+  $('submit').disabled = true;
+  loading($('formMsg'), 'Creating ticket (AI analysing)â€¦');
+  try {
+    const body = {description: $('desc').value};
+    if ($('title').value.trim()) body.title = $('title').value.trim();
+    if ($('who').value) body.assigned_to = +$('who').value;
+    const t = (await api('/tickets', {method: 'POST', body})).data;
+    say($('formMsg'), `Created #${t.id} â€œ${t.title}â€ (${t.category}, via ${t.ai_source})`, true);
+    $('form').reset();
+    await Promise.all([loadList(), loadStats()]);
+    select(t.id);
+  } catch (e) { say($('formMsg'), e.message, false); }
+  finally { $('submit').disabled = false; }
+};
+$('filter').onchange = () => loadList().catch(e => say($('banner'), e.message, false));
+
+Promise.all([loadUsers(), loadStats()]).then(loadList)
+  .catch(e => say($('banner'), 'Could not load data: ' + e.message, false));
 </script>
 </body>
 </html>

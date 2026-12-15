@@ -8,34 +8,40 @@ use Illuminate\Support\Str;
 
 class TicketAnalyzer
 {
-    private const CATEGORIES = [
-        'billing'   => ['refund', 'charge', 'invoice', 'payment', 'billing'],
-        'account'   => ['login', 'password', 'account', 'sign in', 'locked'],
-        'technical' => ['error', 'bug', 'crash', 'slow', 'not working', 'broken'],
+    private const ALLOWED_CATEGORIES = ['bug', 'feature', 'question'];
+
+    // Checked in order; first match wins. Default category is 'question'.
+    private const KEYWORDS = [
+        'bug'     => ['bug', 'error', 'crash', 'broken', 'fail', 'exception', 'not working', "doesn't work", 'does not work', 'cannot', "can't", 'wrong', 'stuck', 'freez'],
+        'feature' => ['feature', 'add ', 'support for', 'would be nice', 'enhancement', 'implement', 'request', 'wish', 'please allow', 'ability to', 'improve'],
+        'question' => ['?', 'how ', 'what ', 'why ', 'when ', 'where ', 'which ', 'can i', 'is there', 'do you'],
     ];
 
-    private const URGENT = ['urgent', 'asap', 'immediately', 'data loss', 'down'];
-    private const HIGH   = ['error', 'crash', 'broken', 'failed', 'cannot'];
-
-    private const ALLOWED_CATEGORIES = ['billing', 'technical', 'account', 'other'];
-    private const ALLOWED_PRIORITIES = ['low', 'medium', 'high', 'urgent'];
-
-    public function analyze(string $title, string $description): array
+    /**
+     * Never throws. Returns category, summary, title (generated; the caller decides whether
+     * to use it) and ai_source = llm|rules.
+     *
+     * @return array{category:string,summary:string,title:string,ai_source:string}
+     */
+    public function analyze(string $description, ?string $title = null): array
     {
-        $ai = $this->viaLlm($title, $description);
-
-        if ($ai !== null) {
-            return $ai + ['ai_source' => 'llm'];
+        try {
+            $ai = $this->viaLlm($description, $title);
+            if ($ai !== null) {
+                return $ai + ['ai_source' => 'llm'];
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Ticket AI failed, using rules: ' . $e->getMessage());
         }
 
-        return $this->rules($title, $description) + ['ai_source' => 'rules'];
+        return $this->rules($description) + ['ai_source' => 'rules'];
     }
 
-    private function viaLlm(string $title, string $description): ?array
+    private function viaLlm(string $description, ?string $title): ?array
     {
         $cfg = config('services.llm');
 
-        if (! $cfg['enabled'] || ! $cfg['key']) {
+        if (! ($cfg['enabled'] ?? false) || ! $cfg['key'] || ! $cfg['url']) {
             return null;
         }
 
@@ -45,8 +51,8 @@ class TicketAnalyzer
                 ->post($cfg['url'], [
                     'model'    => $cfg['model'],
                     'messages' => [
-                        ['role' => 'system', 'content' => 'Classify the support ticket. Reply with JSON only: {"category":"billing|technical|account|other","priority":"low|medium|high|urgent","summary":"one short sentence"}'],
-                        ['role' => 'user', 'content' => "Title: $title\n\n$description"],
+                        ['role' => 'system', 'content' => 'You triage service desk tickets. Reply with JSON only: {"category":"bug|feature|question","summary":"one short sentence","title":"short title, max 80 chars"}'],
+                        ['role' => 'user', 'content' => ($title ? "Title: $title\n\n" : '') . $description],
                     ],
                 ])
                 ->throw();
@@ -58,17 +64,20 @@ class TicketAnalyzer
                 ? json_decode(substr($text, $start, $end - $start + 1), true)
                 : null;
 
-            // 检查 AI 的回答，不合格就当作失败，改用规则版
+            // Validate; anything malformed means failure and the caller falls back to rules.
             if (is_array($ai)
                 && in_array($ai['category'] ?? null, self::ALLOWED_CATEGORIES, true)
-                && in_array($ai['priority'] ?? null, self::ALLOWED_PRIORITIES, true)
-                && is_string($ai['summary'] ?? null)) {
+                && is_string($ai['summary'] ?? null) && trim($ai['summary']) !== '') {
+                $aiTitle = is_string($ai['title'] ?? null) ? trim($ai['title']) : '';
+
                 return [
                     'category' => $ai['category'],
-                    'priority' => $ai['priority'],
-                    'summary'  => Str::limit($ai['summary'], 200),
+                    'summary'  => Str::limit(trim($ai['summary']), 200),
+                    'title'    => mb_strlen($aiTitle) >= 5 ? Str::limit($aiTitle, 150, '') : $this->titleFrom($description),
                 ];
             }
+
+            Log::warning('LLM returned invalid ticket analysis, using rules');
         } catch (\Throwable $e) {
             Log::warning('LLM failed, using rules: ' . $e->getMessage());
         }
@@ -76,39 +85,39 @@ class TicketAnalyzer
         return null;
     }
 
-    private function rules(string $title, string $description): array
+    private function rules(string $description): array
     {
-        $text = Str::lower($title . ' ' . $description);
+        $text     = Str::lower($description);
+        $category = 'question';
+
+        foreach (self::KEYWORDS as $name => $words) {
+            foreach ($words as $w) {
+                if (str_contains($text, $w)) {
+                    $category = $name;
+                    break 2;
+                }
+            }
+        }
 
         return [
-            'category' => $this->category($text),
-            'priority' => $this->priority($text),
-            'summary'  => Str::limit(trim($title) . ': ' . trim($description), 120),
+            'category' => $category,
+            'summary'  => Str::limit($this->firstSentence($description), 120),
+            'title'    => $this->titleFrom($description),
         ];
     }
 
-    private function category(string $text): string
+    private function firstSentence(string $text): string
     {
-        foreach (self::CATEGORIES as $name => $words) {
-            if ($this->hasAny($text, $words)) {
-                return $name;
-            }
-        }
-        return 'other';
+        $text = trim(preg_replace('/\s+/', ' ', $text));
+        $parts = preg_split('/(?<=[.!?])\s/', $text, 2);
+
+        return $parts[0] ?? $text;
     }
 
-    private function priority(string $text): string
+    private function titleFrom(string $description): string
     {
-        if ($this->hasAny($text, self::URGENT)) return 'urgent';
-        if ($this->hasAny($text, self::HIGH))   return 'high';
-        return 'medium';
-    }
+        $title = rtrim(Str::limit($this->firstSentence($description), 80, ''), " .,;:!?");
 
-    private function hasAny(string $text, array $words): bool
-    {
-        foreach ($words as $w) {
-            if (str_contains($text, $w)) return true;
-        }
-        return false;
+        return mb_strlen($title) >= 5 ? $title : 'Untitled ticket';
     }
 }

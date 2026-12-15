@@ -1,61 +1,59 @@
-# Bus Ticket Booking API
+# AI Service Desk — Ticket API
 
-Base URL: `http://localhost:8001/api` · JSON in/out · send `Accept: application/json`.
+Base URL `http://localhost:8001/api` · JSON in/out · send `Accept: application/json`
+(errors under `/api/*` are JSON regardless).
 
-All successful responses are wrapped as `{"data": ...}`. Lists are paginated Laravel-style
-(`data`, `links`, `meta`) and accept `?per_page=` (1–100, default 20) and `?page=`.
-Exception: `GET /trips/{trip}/seats` returns the full list of taken labels.
+Successful responses are wrapped as `{"data": ...}`. Lists are paginated Laravel-style
+(`data`, `links`, `meta`) and accept `?page=` and `?per_page=` (1–100, default 20).
 
 ## Error format
 
 ```json
 { "message": "Human readable text", "errors": { "field": ["detail"] } }
 ```
-
-`errors` is present for validation (422) and invalid status transition (400) errors.
-Seat conflicts and assignment conflicts (409) and 404s return only `message`.
+`errors` appears for validation (422) and invalid transitions (400). 404 and 409 carry only `message`.
 
 | Code | Meaning |
 |------|---------|
 | 200 / 201 | OK / created |
 | 400 | Invalid status transition |
-| 404 | Route, trip or booking not found |
-| 409 | Seat already booked / booking already assigned |
-| 422 | Validation failed |
+| 404 | Ticket not found |
+| 409 | Ticket already assigned |
+| 422 | Validation failed (including nonexistent `assigned_to`) |
+
+## Ticket object
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `id` | int | |
+| `title` | string | ≤150 chars; generated if not supplied on create |
+| `description` | string | |
+| `status` | `open` \| `in_progress` \| `completed` | default `open` |
+| `category` | `bug` \| `feature` \| `question` \| null | set by AI |
+| `ai_summary` | string \| null | one short sentence |
+| `ai_source` | `llm` \| `rules` \| null | which analyzer produced category/summary |
+| `assignee` | `{id, name}` \| null | |
+| `created_at`, `updated_at` | ISO 8601 | |
 
 ## Endpoints
 
-### GET /routes
-Paginated list. Item: `{id, origin, destination, duration_minutes}`.
-
-### GET /routes/{route}/trips
-Paginated trips for a route. Item: `{id, route_id, departs_at (ISO 8601), bus_number, price}`.
-
-### GET /trips/{trip}/seats
-`{"data": ["1A","1B","10D"]}` — seat labels already taken. Seat labels: row `1`–`10` + column `A`–`D`.
-
-### POST /bookings
+### POST /tickets → 201
 | Field | Rules |
 |-------|-------|
-| `trip_id` | required, must exist |
-| `customer_name` | required, 2–100 chars |
-| `seats` | required array, 1–5 items, no duplicates, each matches `^([1-9]|10)[A-D]$` |
-| `notes` | optional text, max 2000 |
+| `title` | optional, 5–150 chars. If empty, AI generates it |
+| `description` | required, 10–5000 chars |
+| `assigned_to` | optional, must be an existing user id (else 422) |
 
-Returns **201** with a booking object (below). Status starts as `open`.
-The whole booking is created in one transaction; if any seat is taken the transaction rolls back
-and the API returns **409** `{"message":"Seat 1A is already booked"}`. This relies on the
-`UNIQUE(trip_id, seat_label)` index, so concurrent requests for the same seat yield exactly one 201.
-If `notes` is non-empty, AI analysis runs after the booking is committed.
+AI runs on every create (category, summary, and title if missing). **Creation always succeeds even if AI fails** — see below.
 
-### GET /bookings
-Paginated, newest first. Optional `?status=open|in_progress|completed` (otherwise 422).
+### GET /tickets
+Paginated, newest first. Optional `?status=open|in_progress|completed` (other values → 422). Each item includes `assignee`.
 
-### GET /bookings/{booking}
-Single booking.
+### GET /tickets/{ticket}
+Single ticket. 404 if unknown.
 
-### PATCH /bookings/{booking}
-Body `{"status": "..."}`. Allowed transitions:
+### PATCH /tickets/{ticket}
+Body `{"status": "..."}` (required, else 422). Allowed transitions:
 
 | From | To |
 |------|----|
@@ -63,55 +61,35 @@ Body `{"status": "..."}`. Allowed transitions:
 | in_progress | open, completed |
 | completed | in_progress |
 
-Anything else (including same status or unknown values) → **400** with `message` and `errors.status`.
-Missing `status` → 422.
+Anything else (same status, unknown value) → **400** with `message` and `errors.status`.
 
-### POST /bookings/{booking}/assign
-Body `{"assigned_to": <user id>}`. Unknown user → **422**. Implemented as
-`UPDATE ... WHERE id = ? AND assigned_to IS NULL`; if no row changes the booking is already
-assigned → **409** `{"message":"Booking already assigned"}`. Status is not changed by assignment.
+### POST /tickets/{ticket}/assign
+Body `{"assigned_to": <user id>}`. Unknown/missing user → **422**. Executed as
+`UPDATE tickets SET assigned_to = ? WHERE id = ? AND assigned_to IS NULL`; if no row changes the
+ticket is already assigned → **409** `{"message":"Ticket already assigned"}`. Assigning does not change status.
 
-### POST /bookings/{booking}/ai-analyze
-Re-runs analysis on the booking's notes and stores the result. Returns the booking (200).
-With empty notes AI is skipped: the booking is returned unchanged with an extra top-level
-`"message": "Booking has no notes; AI analysis skipped"`.
+### POST /tickets/{ticket}/ai-analyze
+Re-runs the analyzer on the description and updates `category`, `ai_summary`, `ai_source`
+(the title is never changed). Returns the ticket, 200.
 
 ### GET /users
-Paginated staff list: `{id, name}`.
+Paginated engineers: `{id, name, email}`.
 
 ### GET /stats
 `{"data": {"open": 0, "in_progress": 0, "completed": 0, "total": 0}}`
 
-## Booking object
+## AI behavior and failure handling
 
-```json
-{
-  "id": 1,
-  "customer_name": "Alice",
-  "notes": "Please refund my ticket",
-  "status": "open",
-  "route": {"id": 1, "origin": "Kuala Lumpur", "destination": "Penang"},
-  "trip": {"id": 1, "departs_at": "2026-12-16T07:30:00+00:00", "bus_number": "BUS-001", "price": "35.00"},
-  "seats": ["1A", "1B"],
-  "assignee": {"id": 2, "name": "Staff Name"},
-  "ai_summary": "…", "ai_category": "refund", "ai_source": "llm",
-  "created_at": "2026-12-15T02:04:00+00:00"
-}
-```
-`assignee` is `null` when unassigned; the `ai_*` fields are `null` until analysed.
+`TicketAnalyzer` produces `category` (bug|feature|question), a one-sentence `ai_summary`, and a
+title when none was given.
 
-## AI analysis & failure behavior
-
-`BookingAnalyzer` classifies the notes into `ai_category` ∈ `booking_change | refund | question | other`
-and writes a one-sentence `ai_summary`.
-
-1. If `LLM_ENABLED`, `LLM_API_KEY` and `LLM_API_URL` are configured (`config/services.php` → `llm`),
-   the LLM is called (20 s timeout). Its JSON reply is validated: category must be one of the four
-   values and summary a non-empty string. Success → `ai_source = "llm"`.
-2. On *any* failure (disabled/unconfigured, timeout, HTTP error, unparsable or invalid output) the
-   analyzer silently falls back to keyword rules → `ai_source = "rules"`. The failure is only logged;
-   the API response is still successful.
-3. Empty notes → AI is skipped, `ai_*` stay `null`.
-
-Rule keywords (first match wins): `refund` (refund, money back, cancel…), `booking_change`
-(change, reschedule, move, switch…), `question` (`?`, how, what, when, can i…), else `other`.
+1. If `LLM_ENABLED`, `LLM_API_KEY` and `LLM_API_URL` are set (plus `LLM_MODEL`; see `config/services.php`),
+   the LLM is called with a **20 second timeout**. Its JSON reply is validated: `category` must be one of the three
+   values and `summary` a non-empty string (a generated title shorter than 5 chars is replaced by a rule-based one).
+   Success → `ai_source = "llm"`.
+2. On **any** failure — disabled/unconfigured, timeout, connection or HTTP error, non-JSON or invalid output —
+   the analyzer falls back to keyword rules → `ai_source = "rules"`. The failure is only logged. The API call still
+   succeeds with the normal status code; clients never see an AI error.
+3. Rules: category by first keyword match in order bug (error, crash, broken, fail, cannot…) → feature (feature, add,
+   support for, would be nice, request…) → question (`?`, how, what, why…); default `question`. Summary is the first
+   sentence (≤120 chars); generated title is the first sentence (≤80 chars).
