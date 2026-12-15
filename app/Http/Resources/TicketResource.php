@@ -15,6 +15,7 @@ class TicketResource extends JsonResource
             'description' => $this->description,
             'status'      => $this->status,
             'category'    => $this->category,
+            'priority'    => $this->priority,
             'ai_summary'  => $this->ai_summary,
             'ai_source'   => $this->ai_source,
             'assignee'    => $this->assignee ? ['id' => $this->assignee->id, 'name' => $this->assignee->name] : null,
