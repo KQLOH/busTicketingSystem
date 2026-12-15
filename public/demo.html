@@ -5,57 +5,109 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AI Service Desk - Demo</title>
 <style>
-:root{--accent:#4f46e5;--bg:#f5f6fa;--card:#fff;--line:#e4e7ee;--text:#1c2233;--muted:#6b7385;--red:#b91c1c;--green:#15803d}
+/* Same look as frontend/: an operations board. Navy band with the live counts in
+   status colours; quiet white cards below; teal for actions; red only for urgent. */
+:root{
+  --navy:#14304a;--navy-2:#1d4263;--teal:#0f7b78;--teal-dark:#0b5f5d;--teal-soft:#e3f2f1;--mint:#2bb3ad;
+  --paper:#f1f4f2;--card:#fff;--line:#dde3e2;--line-strong:#c2ccca;--text:#1b2733;--muted:#5d6b78;
+  --open:#3a7ca5;--open-soft:#e6f0f6;--progress:#e89a00;--progress-soft:#fdf3dc;--progress-ink:#7a4f00;
+  --done:#3d9a5b;--done-soft:#e5f3e9;--done-ink:#22603a;--red:#d64045;--red-soft:#fbe9e9;--red-ink:#9e2126;
+  --high:#e07b24;--feature-soft:#efecf7;
+  --board:"Bahnschrift","DIN Alternate","Avenir Next Condensed","Arial Narrow",sans-serif;
+}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,"Segoe UI",Arial,sans-serif}
-.wrap{max-width:1180px;margin:0 auto;padding:24px}
-h1{font-size:22px;margin:0 0 4px} h2{font-size:13px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin:0 0 10px}
+body{margin:0;background:var(--paper);color:var(--text);font:14px/1.5 system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
+:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
 .muted{color:var(--muted)}
-.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0}
-.stat b{display:block;font-size:24px}
+
+/* navy band with the queue counts */
+.band{background:var(--navy);color:#fff;padding:20px 0 64px}
+.band-inner{max-width:1180px;margin:0 auto;padding:0 24px}
+.brand{display:flex;align-items:center;gap:10px;font-family:var(--board);font-size:1.15rem;font-weight:600;margin-bottom:22px}
+.brand svg rect{fill:var(--mint)} .brand svg path{stroke:var(--navy)}
+.brand small{font-family:system-ui,sans-serif;font-weight:400;font-size:.85rem;color:#a9bccd;padding-left:12px;border-left:1px solid rgba(255,255,255,.18)}
+h1{font-family:var(--board);font-size:2rem;font-weight:600;line-height:1.15;margin:0}
+.band .sub{color:#a9bccd;margin:4px 0 20px}
+.band code{background:rgba(255,255,255,.1);padding:1px 6px;border-radius:4px;color:#d6e1ea}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.stats .card.stat{margin:0;border:0;border-radius:12px;padding:16px 20px;background:var(--bg);color:var(--ink)}
+.stats .stat .muted{color:inherit;opacity:.9;font-weight:600;text-transform:capitalize}
+.stat b{display:block;font-family:var(--board);font-size:2.6rem;font-weight:600;line-height:1.05;font-variant-numeric:tabular-nums;margin-top:4px}
+.stats .stat:nth-child(1){--bg:var(--open);--ink:#fff}
+.stats .stat:nth-child(2){--bg:var(--progress);--ink:#2b1c00}
+.stats .stat:nth-child(3){--bg:var(--done);--ink:#fff}
+.stats .stat:nth-child(4){--bg:var(--navy-2);--ink:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}
+
+.wrap{max-width:1180px;margin:-40px auto 0;padding:0 24px 32px}
+h2{font-family:var(--board);font-size:1.2rem;font-weight:600;margin:0 0 12px;color:var(--text)}
 .cols{display:grid;grid-template-columns:1.5fr 1fr;gap:16px;align-items:start}
 @media(max-width:860px){.cols{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
-.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.item{padding:10px;border:1px solid var(--line);border-radius:8px;margin-bottom:8px;cursor:pointer}
-.item:hover{border-color:var(--accent)} .item.sel{border-color:var(--accent);background:#eef2ff}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:16px}
+.cols > div > .card:first-child{box-shadow:0 12px 28px rgba(20,48,74,.12)}
+.side{position:sticky;top:16px}
+@media(max-width:860px){.side{position:static}}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+
+/* ticket list */
+.item{padding:12px 14px;border:1px solid var(--line);border-radius:8px;margin-bottom:8px;cursor:pointer;transition:border-color 150ms ease,background 150ms ease}
+.item:hover{border-color:var(--teal);background:#f6f9f8}
+.item.sel{border-color:var(--teal);background:var(--teal-soft);box-shadow:inset 3px 0 0 var(--teal)}
+.item.urgent-item{border-color:#f0c4c5;background:#fdf6f6;box-shadow:inset 4px 0 0 var(--red)}
+.item.urgent-item.sel{background:var(--red-soft)}
 .item .t{font-weight:600}
-label{display:block;font-size:12px;color:var(--muted);margin:8px 0 3px}
-input,textarea,select,button{font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:6px}
+
+/* forms */
+label{display:block;font-size:.9rem;font-weight:600;color:var(--text);margin:12px 0 5px}
+input,textarea,select,button{font:inherit;padding:8px 10px;border:1px solid var(--line-strong);border-radius:6px;background:#fff;color:var(--text)}
 input,textarea{width:100%} select{max-width:100%}
-button.danger{background:#fff;color:var(--red);border-color:var(--red);cursor:pointer}
-button.primary{background:var(--accent);color:#fff;border-color:var(--accent);cursor:pointer;margin-top:10px}
-button:disabled,select:disabled{opacity:.5;cursor:not-allowed}
-.badge{padding:2px 8px;border-radius:99px;font-size:12px;font-weight:600;white-space:nowrap}
-.open{background:#dbeafe;color:#1d4ed8}.in_progress{background:#fef3c7;color:#b45309}.completed{background:#dcfce7;color:#15803d}
-.cat{background:#f3e8ff;color:#7e22ce}
-.prio-urgent{background:#fee2e2;color:#b91c1c}.prio-high{background:#ffedd5;color:#c2410c}.prio-normal{background:#f1f5f9;color:#475569}
-.msg{margin:8px 0;min-height:20px;font-weight:500}.err{color:var(--red)}.ok{color:var(--green)}
+input:focus,textarea:focus,select:focus{outline:none;border-color:var(--teal);box-shadow:0 0 0 3px rgba(15,123,120,.2)}
+#form{border-left:3px solid var(--teal);padding-left:14px}
+button{cursor:pointer;font-weight:600;color:var(--teal-dark);border-color:var(--teal)}
+button:hover:not(:disabled){background:var(--teal-soft)}
+button.primary{background:var(--teal);color:#fff;border-color:var(--teal);margin-top:14px}
+button.primary:hover:not(:disabled){background:var(--teal-dark)}
+button.danger{background:#fff;color:var(--red-ink);border-color:var(--red)}
+button.danger:hover:not(:disabled){background:var(--red-soft)}
+button:disabled,select:disabled{opacity:.55;cursor:not-allowed}
+
+/* badges */
+.badge{display:inline-flex;align-items:center;gap:6px;height:23px;padding:0 9px;border-radius:99px;font-size:.78rem;font-weight:600;white-space:nowrap;text-transform:capitalize}
+.badge.open,.badge.in_progress,.badge.completed{padding-left:8px}
+.badge.open::before,.badge.in_progress::before,.badge.completed::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.open{background:var(--open-soft);color:#245a7c}.in_progress{background:var(--progress-soft);color:var(--progress-ink)}.completed{background:var(--done-soft);color:var(--done-ink)}
+.cat{background:var(--feature-soft);color:#4a3d85}
+.cat.bug{background:var(--red-soft);color:var(--red-ink)}.cat.question{background:var(--open-soft);color:#245a7c}
+.prio-urgent{background:var(--red);color:#fff}.prio-high{background:var(--high);color:#fff}.prio-normal{background:#e4e9e8;color:#3d4a55}
+
+/* messages */
+.msg{margin:8px 0;min-height:20px;font-weight:500}.err{color:var(--red-ink)}.ok{color:var(--done-ink)}
+.msg:empty{min-height:0;margin:0}
 .empty{text-align:center;padding:24px;color:var(--muted)}
-.spin{display:inline-block;width:12px;height:12px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:s .7s linear infinite;vertical-align:-2px;margin-right:6px}
+.spin{display:inline-block;width:12px;height:12px;border:2px solid var(--line);border-top-color:var(--teal);border-radius:50%;animation:s .7s linear infinite;vertical-align:-2px;margin-right:6px}
 @keyframes s{to{transform:rotate(360deg)}}
-dl{margin:0} dt{font-size:12px;color:var(--muted);margin-top:10px} dd{margin:2px 0 0;white-space:pre-wrap}
+
+/* details */
+#detail{border-top:4px solid var(--teal)}
+#detail > .row b{font-family:var(--board);font-size:1.25rem;font-weight:600;line-height:1.2}
+dl{margin:0} dt{font-size:.85rem;color:var(--muted);margin-top:12px} dd{margin:3px 0 0;white-space:pre-wrap}
+code{font-size:.9em}
+@media(max-width:600px){.band-inner,.wrap{padding-left:16px;padding-right:16px}.brand small{display:none}.stat b{font-size:2.1rem}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
+<header class="band">
+  <div class="band-inner">
+    <div class="brand"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="6"/><path d="M7 12.5l3.2 3.2L17 8.8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>AI Service Desk <small>Smart triage for every request</small></div>
+    <h1>Ticket queue</h1>
+    <p class="sub">Create a ticket and manage the queue.</p>
+    <div class="stats" id="stats"></div>
+  </div>
+</header>
 <div class="wrap">
-  <h1>AI Service Desk</h1>
-  <div class="muted">Demo client for <code>/api</code></div>
-  <div class="stats" id="stats"></div>
   <div id="banner" class="msg" role="status"></div>
 
   <div class="cols">
-    <div>
-      <div class="card">
-        <div class="row"><h2 style="margin:0">Tickets</h2>
-          <input id="search" type="search" maxlength="100" placeholder="Search title or description" aria-label="Search tickets" style="max-width:240px">
-          <select id="filter" aria-label="Filter by status">
-            <option value="">All statuses</option><option value="open">open</option>
-            <option value="in_progress">in progress</option><option value="completed">completed</option>
-          </select></div>
-        <div id="list" style="margin-top:12px"></div>
-      </div>
-    </div>
     <div>
       <div class="card">
         <h2>New ticket</h2>
@@ -70,6 +122,17 @@ dl{margin:0} dt{font-size:12px;color:var(--muted);margin-top:10px} dd{margin:2px
         </form>
         <div id="formMsg" class="msg" role="status"></div>
       </div>
+      <div class="card">
+        <div class="row"><h2 style="margin:0">Tickets</h2>
+          <input id="search" type="search" maxlength="100" placeholder="Search title or description" aria-label="Search tickets" style="max-width:240px">
+          <select id="filter" aria-label="Filter by status">
+            <option value="">All statuses</option><option value="open">open</option>
+            <option value="in_progress">in progress</option><option value="completed">completed</option>
+          </select></div>
+        <div id="list" style="margin-top:12px"></div>
+      </div>
+    </div>
+    <div class="side">
       <div class="card" id="detail"><h2>Details</h2><div class="muted">Select a ticket</div></div>
     </div>
   </div>
@@ -119,6 +182,7 @@ async function loadUsers() {
   users = (await api('/users?per_page=100')).data;
   for (const u of users) $('who').append(h('option', {value: u.id, text: u.name}));
 }
+let autoPicked = false;
 async function loadList() {
   const st = $('filter').value, q = $('search').value.trim();
   $('list').replaceChildren(h('div', {class: 'empty'}, h('span', {class: 'spin'}), 'Loading...'));
@@ -127,9 +191,11 @@ async function loadList() {
     $('list').replaceChildren(h('div', {class: 'empty', text: (st || q) ? 'No tickets match your filters.' : 'No tickets yet - create the first one.'}));
     return;
   }
-  $('list').replaceChildren(...items.map(t => h('div', {class: 'item' + (t.id === selected ? ' sel' : ''), tabindex: '0', onclick: () => select(t.id)},
+  $('list').replaceChildren(...items.map(t => h('div', {class: 'item' + (t.priority === 'urgent' ? ' urgent-item' : '') + (t.id === selected ? ' sel' : ''), tabindex: '0', onclick: () => select(t.id)},
     h('div', {class: 'row'}, h('span', {class: 't', text: t.title}), h('span', {}, prio(t), ' ', badge(t.status))),
     h('div', {class: 'muted', text: t.assignee ? 'Assigned to ' + t.assignee.name : 'Unassigned'}))));
+  // On first load, open the newest ticket so the Details panel is never empty.
+  if (!autoPicked && selected === null) { autoPicked = true; select(items[0].id); }
 }
 async function select(id) {
   selected = id;
@@ -178,7 +244,7 @@ function renderDetail(t) {
       h('dt', {text: 'Description'}), h('dd', {text: t.description}),
       h('dt', {text: 'Status'}), h('dd', {}, statusSel),
       h('dt', {text: t.assignee ? 'Assignee (locked once assigned)' : 'Assignee'}), h('dd', {}, assignSel),
-      h('dt', {text: 'AI category'}), h('dd', {}, t.category ? h('span', {class: 'badge cat', text: t.category}) : h('span', {class: 'muted', text: 'not analysed'})),
+      h('dt', {text: 'AI category'}), h('dd', {}, t.category ? h('span', {class: 'badge cat ' + t.category, text: t.category}) : h('span', {class: 'muted', text: 'not analysed'})),
       h('dt', {text: 'AI priority'}), h('dd', {}, prio(t) || h('span', {class: 'muted', text: 'not analysed'})),
       h('dt', {text: 'AI summary'}), h('dd', {text: t.ai_summary || '-'}),
       h('dt', {text: 'AI source'}), h('dd', {text: t.ai_source || '-'})),
