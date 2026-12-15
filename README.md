@@ -1,59 +1,84 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# AI Service Desk
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+A small service-desk ticket system. Users create tickets; the backend categorises each one
+(`bug` / `feature` / `question`), writes a one-line summary and can generate a title, using an
+optional LLM with an automatic keyword-rules fallback. Staff can change ticket status and assign
+tickets to engineers. Built with a Laravel 12 JSON API and a plain HTML/CSS/JS frontend.
 
-## About Laravel
+## Repository structure
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+```
+.
+├── app/            Laravel app code (Controllers/Api, Requests, Resources, Services, Models, Exceptions)
+├── bootstrap/ config/ database/ resources/ routes/ storage/ tests/   Laravel standard folders
+├── public/         Web root; contains demo.html (built-in demo page)
+├── frontend/       Plain HTML/CSS/JS frontend (index.html, ticket.html, css/, js/, README.md)
+├── docs/           API.md, TEST_CHECKLIST.md, SYSTEM_OVERVIEW.md
+├── artisan, composer.json, composer.lock, phpunit.xml, .env.example
+└── README.md
+```
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Run the backend
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+```bash
+composer install
+cp .env.example .env
+php artisan key:generate
+# edit .env: set DB_* (defaults: MySQL 127.0.0.1:3306, database ticket_api, user root) and create that database
+php artisan migrate:fresh --seed
+php artisan serve --host=0.0.0.0
+```
 
-## Learning Laravel
+The API is at `http://127.0.0.1:8000/api`. Seeding creates 5 engineers and 6 sample tickets.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+## Run the frontend
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+```bash
+php -S 127.0.0.1:5500 -t frontend
+```
 
-## Laravel Sponsors
+Open `http://127.0.0.1:5500/`. Set `API_BASE` in `frontend/js/config.js` (default
+`http://127.0.0.1:8000/api`; change it locally to the lead's LAN IP if the backend is on another
+machine). The backend must allow CORS from the origin serving the frontend. See
+[frontend/README.md](frontend/README.md).
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+There is also a self-contained demo page served by Laravel itself at `/demo.html`
+(e.g. `http://127.0.0.1:8000/demo.html`).
 
-### Premium Partners
+## Optional AI
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+Add to `.env` (never commit `.env`):
 
-## Contributing
+```
+LLM_ENABLED=true
+LLM_API_KEY=your-key
+LLM_API_URL=https://your-provider/v1/chat/completions
+LLM_MODEL=your-model
+```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+The LLM is called with a 20 s timeout and its output is validated. If it is disabled, unconfigured,
+times out or returns something invalid, the API silently falls back to keyword rules
+(`ai_source: "rules"`); ticket creation never fails because of AI.
 
-## Code of Conduct
+## API summary
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/api/tickets` | Create ticket (`title?`, `description`, `assigned_to?`) → 201 |
+| GET | `/api/tickets` | List, paginated, `?status=open\|in_progress\|completed` |
+| GET | `/api/tickets/{ticket}` | Ticket detail |
+| PATCH | `/api/tickets/{ticket}` | Change status (400 on invalid transition) |
+| POST | `/api/tickets/{ticket}/assign` | Assign (422 unknown user, 409 already assigned) |
+| POST | `/api/tickets/{ticket}/ai-analyze` | Re-run AI analysis |
+| GET | `/api/users` | Engineers |
+| GET | `/api/stats` | Counts per status |
 
-## Security Vulnerabilities
+Responses are wrapped as `{"data": ...}`; errors are `{"message", "errors"}`.
+Full details: [docs/API.md](docs/API.md). Manual test cases: [docs/TEST_CHECKLIST.md](docs/TEST_CHECKLIST.md).
+Design notes (to be completed): [docs/SYSTEM_OVERVIEW.md](docs/SYSTEM_OVERVIEW.md).
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+## Tests
 
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+PHPUnit is configured, but only Laravel's example tests exist (`tests/Feature/ExampleTest.php`,
+`tests/Unit/ExampleTest.php`). Run them with `php artisan test`. API behaviour is covered by the
+manual cases in `docs/TEST_CHECKLIST.md`.
