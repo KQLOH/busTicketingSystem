@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Exceptions\TicketException;
 use App\Models\Ticket;
+use Illuminate\Pagination\LengthAwarePaginator;
 
 class TicketService
 {
@@ -14,6 +15,32 @@ class TicketService
     ];
 
     public function __construct(private TicketAnalyzer $analyzer) {}
+
+    /** Newest first; optional status filter and case-insensitive title/description search. */
+    public function list(?string $status, ?string $q, int $perPage): LengthAwarePaginator
+    {
+        $query = Ticket::with('assignee')->latest('id');
+
+        if ($status !== null && $status !== '') {
+            $query->where('status', $status);
+        }
+
+        if ($q !== null && trim($q) !== '') {
+            // Escape LIKE wildcards so "50%" or "a_b" match literally.
+            $term = '%' . addcslashes(mb_strtolower(trim($q)), '\\%_') . '%';
+            $query->where(function ($w) use ($term) {
+                $w->whereRaw('LOWER(title) LIKE ?', [$term])
+                  ->orWhereRaw('LOWER(description) LIKE ?', [$term]);
+            });
+        }
+
+        return $query->paginate($perPage)->withQueryString();
+    }
+
+    public function delete(Ticket $ticket): void
+    {
+        $ticket->delete();
+    }
 
     /** Creation always succeeds: the analyzer never throws and falls back to rules. */
     public function create(array $data): Ticket

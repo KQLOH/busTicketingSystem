@@ -11,6 +11,7 @@ Route::get('/tickets', [TicketController::class, 'index']);
 Route::post('/tickets', [TicketController::class, 'store']);
 Route::get('/tickets/{ticket}', [TicketController::class, 'show']);
 Route::patch('/tickets/{ticket}', [TicketController::class, 'update']);
+Route::delete('/tickets/{ticket}', [TicketController::class, 'destroy']);
 Route::post('/tickets/{ticket}/assign', [TicketController::class, 'assign']);
 Route::post('/tickets/{ticket}/ai-analyze', [TicketController::class, 'aiAnalyze']);
 

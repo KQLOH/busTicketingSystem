@@ -14,6 +14,7 @@ class ListTicketsRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'q'        => ['nullable', 'string', 'max:100'],
             'status'   => ['nullable', 'in:open,in_progress,completed'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ];

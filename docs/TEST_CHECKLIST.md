@@ -17,4 +17,10 @@ Seed data: 5 engineers (ids 1–5), 6 tickets (ids 1–6; mixed statuses, some a
       PowerShell `$env:LLM_API_URL='http://127.0.0.1:9/x'; php artisan serve --port=8001` (bash: `LLM_API_URL=… php artisan serve --port=8001`).
       Create a ticket without a title → still **201**, `ai_source:"rules"`, a generated title and a category. `ai-analyze` → 200 with `ai_source:"rules"`.
 - [ ] **Lists/stats** — `GET /tickets`, `/tickets?status=open`, `/tickets?status=bogus` (422), `/tickets/999` (404 JSON), `/users`, `/stats` (counts add up to `total`).
-- [ ] **Demo page** — open `http://localhost:8001/demo.html`: list, create form, select a ticket → detail panel; change status (invalid moves show an error), assign, AI category/summary visible, empty state with a filter that matches nothing.
+- [ ] **Search** — `curl.exe "$B/tickets?q=crash"` → only tickets whose title or description contains "crash", any letter case (`q=CRASH` same result). `q=zzzz` → 200 with empty `data`. `q=50%25` / `q=a_b` match the literal characters, not wildcards.
+- [ ] **Search + status + pagination** — `?q=crash&status=open` → only open matches; `?q=crash&per_page=1&page=2` → second match, `links` keep `q`.
+- [ ] **Search too long 422** — `?q=` followed by 101 chars → 422 with `errors.q`; exactly 100 chars → 200.
+- [ ] **Delete** — `curl.exe -i -X DELETE -H "Accept: application/json" $B/tickets/<id>` → 204, empty body; `GET $B/tickets/<id>` → 404; `/stats` total drops by 1.
+- [ ] **Delete unknown / twice** — `DELETE $B/tickets/999` → 404 JSON `message`; deleting the same id a second time → 404.
+- [ ] **Priority present** — create, list, detail and `ai-analyze` responses all include `priority` (urgent|high|normal).
+- [ ] **Demo page** — open `http://localhost:8001/demo.html`: list, create form, select a ticket → detail panel; change status (invalid moves show an error), assign, AI category/summary visible, empty state with a filter that matches nothing; typing in the search box filters the list after a short pause (combined with the status filter); Delete asks for confirmation, removes the ticket and clears the detail panel.
