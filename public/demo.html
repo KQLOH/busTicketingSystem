@@ -28,6 +28,7 @@ button:disabled,select:disabled{opacity:.5;cursor:not-allowed}
 .badge{padding:2px 8px;border-radius:99px;font-size:12px;font-weight:600;white-space:nowrap}
 .open{background:#dbeafe;color:#1d4ed8}.in_progress{background:#fef3c7;color:#b45309}.completed{background:#dcfce7;color:#15803d}
 .cat{background:#f3e8ff;color:#7e22ce}
+.prio-urgent{background:#fee2e2;color:#b91c1c}.prio-high{background:#ffedd5;color:#c2410c}.prio-normal{background:#f1f5f9;color:#475569}
 .msg{margin:8px 0;min-height:20px;font-weight:500}.err{color:var(--red)}.ok{color:var(--green)}
 .empty{text-align:center;padding:24px;color:var(--muted)}
 .spin{display:inline-block;width:12px;height:12px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:s .7s linear infinite;vertical-align:-2px;margin-right:6px}
@@ -89,6 +90,7 @@ function h(tag, props = {}, ...kids) {
 }
 const label = s => s.replace('_', ' ');
 const badge = s => h('span', {class: 'badge ' + s, text: label(s)});
+const prio = t => t.priority ? h('span', {class: 'badge prio-' + t.priority, text: t.priority}) : null;
 
 async function api(path, opts = {}) {
   const res = await fetch(API + path, {
@@ -124,7 +126,7 @@ async function loadList() {
     return;
   }
   $('list').replaceChildren(...items.map(t => h('div', {class: 'item' + (t.id === selected ? ' sel' : ''), tabindex: '0', onclick: () => select(t.id)},
-    h('div', {class: 'row'}, h('span', {class: 't', text: t.title}), badge(t.status)),
+    h('div', {class: 'row'}, h('span', {class: 't', text: t.title}), h('span', {}, prio(t), ' ', badge(t.status))),
     h('div', {class: 'muted', text: t.assignee ? 'Assigned to ' + t.assignee.name : 'Unassigned'}))));
 }
 async function select(id) {
@@ -162,6 +164,7 @@ function renderDetail(t) {
       h('dt', {text: 'Status'}), h('dd', {}, statusSel),
       h('dt', {text: t.assignee ? 'Assignee (locked once assigned)' : 'Assignee'}), h('dd', {}, assignSel),
       h('dt', {text: 'AI category'}), h('dd', {}, t.category ? h('span', {class: 'badge cat', text: t.category}) : h('span', {class: 'muted', text: 'not analysed'})),
+      h('dt', {text: 'AI priority'}), h('dd', {}, prio(t) || h('span', {class: 'muted', text: 'not analysed'})),
       h('dt', {text: 'AI summary'}), h('dd', {text: t.ai_summary || 'â€”'}),
       h('dt', {text: 'AI source'}), h('dd', {text: t.ai_source || 'â€”'})),
     h('div', {style: 'margin-top:12px'}, aiBtn),
@@ -177,7 +180,7 @@ $('form').onsubmit = async ev => {
     if ($('title').value.trim()) body.title = $('title').value.trim();
     if ($('who').value) body.assigned_to = +$('who').value;
     const t = (await api('/tickets', {method: 'POST', body})).data;
-    say($('formMsg'), `Created #${t.id} â€œ${t.title}â€ (${t.category}, via ${t.ai_source})`, true);
+    say($('formMsg'), `Created #${t.id} â€œ${t.title}â€ (${t.category}, ${t.priority} priority, via ${t.ai_source})`, true);
     $('form').reset();
     await Promise.all([loadList(), loadStats()]);
     select(t.id);

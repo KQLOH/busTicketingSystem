@@ -27,6 +27,7 @@ class TicketService
             'status'      => 'open',
             'assigned_to' => $data['assigned_to'] ?? null,
             'category'    => $ai['category'],
+            'priority'    => $ai['priority'],
             'ai_summary'  => $ai['summary'],
             'ai_source'   => $ai['ai_source'],
         ]);
@@ -41,6 +42,7 @@ class TicketService
 
         $ticket->update([
             'category'   => $ai['category'],
+            'priority'   => $ai['priority'],
             'ai_summary' => $ai['summary'],
             'ai_source'  => $ai['ai_source'],
         ]);
