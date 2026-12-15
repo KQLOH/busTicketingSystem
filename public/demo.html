@@ -1,9 +1,9 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AI Service Desk â€” Demo</title>
+<title>AI Service Desk - Demo</title>
 <style>
 :root{--accent:#4f46e5;--bg:#f5f6fa;--card:#fff;--line:#e4e7ee;--text:#1c2233;--muted:#6b7385;--red:#b91c1c;--green:#15803d}
 *{box-sizing:border-box}
@@ -23,6 +23,7 @@ h1{font-size:22px;margin:0 0 4px} h2{font-size:13px;text-transform:uppercase;let
 label{display:block;font-size:12px;color:var(--muted);margin:8px 0 3px}
 input,textarea,select,button{font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:6px}
 input,textarea{width:100%} select{max-width:100%}
+button.danger{background:#fff;color:var(--red);border-color:var(--red);cursor:pointer}
 button.primary{background:var(--accent);color:#fff;border-color:var(--accent);cursor:pointer;margin-top:10px}
 button:disabled,select:disabled{opacity:.5;cursor:not-allowed}
 .badge{padding:2px 8px;border-radius:99px;font-size:12px;font-weight:600;white-space:nowrap}
@@ -47,6 +48,7 @@ dl{margin:0} dt{font-size:12px;color:var(--muted);margin-top:10px} dd{margin:2px
     <div>
       <div class="card">
         <div class="row"><h2 style="margin:0">Tickets</h2>
+          <input id="search" type="search" maxlength="100" placeholder="Search title or description" aria-label="Search tickets" style="max-width:240px">
           <select id="filter" aria-label="Filter by status">
             <option value="">All statuses</option><option value="open">open</option>
             <option value="in_progress">in progress</option><option value="completed">completed</option>
@@ -58,7 +60,7 @@ dl{margin:0} dt{font-size:12px;color:var(--muted);margin-top:10px} dd{margin:2px
       <div class="card">
         <h2>New ticket</h2>
         <form id="form">
-          <label for="title">Title (optional â€” AI generates one)</label>
+          <label for="title">Title (optional - AI generates one)</label>
           <input id="title" maxlength="150">
           <label for="desc">Description</label>
           <textarea id="desc" rows="4" maxlength="5000" required></textarea>
@@ -78,7 +80,7 @@ const STATUSES = ['open', 'in_progress', 'completed'];
 const $ = id => document.getElementById(id);
 let users = [], selected = null;
 
-// Build DOM nodes with textContent only â€” user data is never parsed as markup.
+// Build DOM nodes with textContent only - user data is never parsed as markup.
 function h(tag, props = {}, ...kids) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) {
@@ -118,11 +120,11 @@ async function loadUsers() {
   for (const u of users) $('who').append(h('option', {value: u.id, text: u.name}));
 }
 async function loadList() {
-  const st = $('filter').value;
-  $('list').replaceChildren(h('div', {class: 'empty'}, h('span', {class: 'spin'}), 'Loadingâ€¦'));
-  const items = (await api('/tickets?per_page=100' + (st ? '&status=' + encodeURIComponent(st) : ''))).data;
+  const st = $('filter').value, q = $('search').value.trim();
+  $('list').replaceChildren(h('div', {class: 'empty'}, h('span', {class: 'spin'}), 'Loading...'));
+  const items = (await api('/tickets?per_page=100' + (st ? '&status=' + encodeURIComponent(st) : '') + (q ? '&q=' + encodeURIComponent(q) : ''))).data;
   if (!items.length) {
-    $('list').replaceChildren(h('div', {class: 'empty', text: st ? 'No tickets with this status.' : 'No tickets yet â€” create the first one.'}));
+    $('list').replaceChildren(h('div', {class: 'empty', text: (st || q) ? 'No tickets match your filters.' : 'No tickets yet - create the first one.'}));
     return;
   }
   $('list').replaceChildren(...items.map(t => h('div', {class: 'item' + (t.id === selected ? ' sel' : ''), tabindex: '0', onclick: () => select(t.id)},
@@ -131,14 +133,14 @@ async function loadList() {
 }
 async function select(id) {
   selected = id;
-  $('detail').replaceChildren(h('h2', {text: 'Details'}), h('div', {class: 'muted'}, h('span', {class: 'spin'}), 'Loadingâ€¦'));
+  $('detail').replaceChildren(h('h2', {text: 'Details'}), h('div', {class: 'muted'}, h('span', {class: 'spin'}), 'Loading...'));
   try { renderDetail((await api('/tickets/' + id)).data); loadList(); }
   catch (e) { $('detail').replaceChildren(h('h2', {text: 'Details'}), h('div', {class: 'msg err', text: e.message})); }
 }
 function renderDetail(t) {
   const msg = h('div', {class: 'msg', role: 'status'});
   const act = async (fn, okText) => {
-    loading(msg, 'Savingâ€¦');
+    loading(msg, 'Saving...');
     try { renderDetail(await fn()); say($('detail').querySelector('.msg'), okText, true); loadList(); loadStats(); }
     catch (e) { say(msg, e.message, false); loadList(); }
   };
@@ -156,6 +158,19 @@ function renderDetail(t) {
   const aiBtn = h('button', {type: 'button', text: 'Re-run AI analysis'});
   aiBtn.onclick = () => { aiBtn.disabled = true; act(async () => (await api(`/tickets/${t.id}/ai-analyze`, {method: 'POST'})).data, 'AI analysis updated'); };
 
+  const delBtn = h('button', {type: 'button', class: 'danger', text: 'Delete ticket'});
+  delBtn.onclick = async () => {
+    if (!confirm('Delete ticket #' + t.id + ' "' + t.title + '"? This cannot be undone.')) return;
+    delBtn.disabled = true;
+    loading(msg, 'Deleting...');
+    try {
+      await api('/tickets/' + t.id, {method: 'DELETE'});
+      selected = null;
+      $('detail').replaceChildren(h('h2', {text: 'Details'}), h('div', {class: 'msg ok', text: 'Ticket #' + t.id + ' deleted.'}));
+    } catch (e) { say(msg, e.status === 404 ? 'Ticket no longer exists.' : e.message, false); delBtn.disabled = false; }
+    loadList().catch(() => {}); loadStats().catch(() => {});
+  };
+
   $('detail').replaceChildren(
     h('h2', {text: 'Details'}),
     h('div', {class: 'row'}, h('b', {text: t.title}), badge(t.status)),
@@ -165,22 +180,22 @@ function renderDetail(t) {
       h('dt', {text: t.assignee ? 'Assignee (locked once assigned)' : 'Assignee'}), h('dd', {}, assignSel),
       h('dt', {text: 'AI category'}), h('dd', {}, t.category ? h('span', {class: 'badge cat', text: t.category}) : h('span', {class: 'muted', text: 'not analysed'})),
       h('dt', {text: 'AI priority'}), h('dd', {}, prio(t) || h('span', {class: 'muted', text: 'not analysed'})),
-      h('dt', {text: 'AI summary'}), h('dd', {text: t.ai_summary || 'â€”'}),
-      h('dt', {text: 'AI source'}), h('dd', {text: t.ai_source || 'â€”'})),
-    h('div', {style: 'margin-top:12px'}, aiBtn),
+      h('dt', {text: 'AI summary'}), h('dd', {text: t.ai_summary || '-'}),
+      h('dt', {text: 'AI source'}), h('dd', {text: t.ai_source || '-'})),
+    h('div', {style: 'margin-top:12px;display:flex;gap:8px'}, aiBtn, delBtn),
     msg);
 }
 
 $('form').onsubmit = async ev => {
   ev.preventDefault();
   $('submit').disabled = true;
-  loading($('formMsg'), 'Creating ticket (AI analysing)â€¦');
+  loading($('formMsg'), 'Creating ticket (AI analysing)...');
   try {
     const body = {description: $('desc').value};
     if ($('title').value.trim()) body.title = $('title').value.trim();
     if ($('who').value) body.assigned_to = +$('who').value;
     const t = (await api('/tickets', {method: 'POST', body})).data;
-    say($('formMsg'), `Created #${t.id} â€œ${t.title}â€ (${t.category}, ${t.priority} priority, via ${t.ai_source})`, true);
+    say($('formMsg'), `Created #${t.id} "${t.title}" (${t.category}, ${t.priority} priority, via ${t.ai_source})`, true);
     $('form').reset();
     await Promise.all([loadList(), loadStats()]);
     select(t.id);
@@ -188,6 +203,11 @@ $('form').onsubmit = async ev => {
   finally { $('submit').disabled = false; }
 };
 $('filter').onchange = () => loadList().catch(e => say($('banner'), e.message, false));
+let searchTimer;
+$('search').oninput = () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => loadList().catch(e => say($('banner'), e.message, false)), 300);
+};
 
 Promise.all([loadUsers(), loadStats()]).then(loadList)
   .catch(e => say($('banner'), 'Could not load data: ' + e.message, false));

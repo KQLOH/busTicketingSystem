@@ -17,13 +17,11 @@ class TicketController extends Controller
 
     public function index(ListTicketsRequest $request)
     {
-        $query = Ticket::with('assignee')->latest('id');
-
-        if ($request->filled('status')) {
-            $query->where('status', $request->input('status'));
-        }
-
-        return TicketResource::collection($query->paginate($request->integer('per_page', 20)));
+        return TicketResource::collection($this->tickets->list(
+            $request->input('status'),
+            $request->input('q'),
+            $request->integer('per_page', 20),
+        ));
     }
 
     public function store(StoreTicketRequest $request)
@@ -46,6 +44,13 @@ class TicketController extends Controller
     public function assign(AssignTicketRequest $request, Ticket $ticket)
     {
         return new TicketResource($this->tickets->assign($ticket, $request->validated('assigned_to')));
+    }
+
+    public function destroy(Ticket $ticket)
+    {
+        $this->tickets->delete($ticket);
+
+        return response()->noContent();
     }
 
     public function aiAnalyze(Ticket $ticket)

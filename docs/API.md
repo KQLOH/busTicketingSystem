@@ -16,6 +16,7 @@ Successful responses are wrapped as `{"data": ...}`. Lists are paginated Laravel
 | Code | Meaning |
 |------|---------|
 | 200 / 201 | OK / created |
+| 204 | Deleted (no body) |
 | 400 | Invalid status transition |
 | 404 | Ticket not found |
 | 409 | Ticket already assigned |
@@ -30,6 +31,7 @@ Successful responses are wrapped as `{"data": ...}`. Lists are paginated Laravel
 | `description` | string | |
 | `status` | `open` \| `in_progress` \| `completed` | default `open` |
 | `category` | `bug` \| `feature` \| `question` \| null | set by AI |
+| `priority` | `urgent` \| `high` \| `normal` \| null | set by AI |
 | `ai_summary` | string \| null | one short sentence |
 | `ai_source` | `llm` \| `rules` \| null | which analyzer produced category/summary |
 | `assignee` | `{id, name}` \| null | |
@@ -47,10 +49,29 @@ Successful responses are wrapped as `{"data": ...}`. Lists are paginated Laravel
 AI runs on every create (category, summary, and title if missing). **Creation always succeeds even if AI fails** â€” see below.
 
 ### GET /tickets
-Paginated, newest first. Optional `?status=open|in_progress|completed` (other values â†’ 422). Each item includes `assignee`.
+Paginated, newest first. Optional query params (all combinable with `page` / `per_page`):
+
+| Param | Rules |
+|-------|-------|
+| `status` | `open`, `in_progress` or `completed` (other values → 422) |
+| `q` | optional search text, max 100 chars (longer → 422). Case-insensitive match on `title` **or** `description`; `%` and `_` are matched literally. Pagination links keep `q`/`status`. |
+
+```
+curl.exe -H "Accept: application/json" "http://localhost:8000/api/tickets?q=printer&status=open&per_page=10"
+```
+
+Each item includes `assignee`.
 
 ### GET /tickets/{ticket}
 Single ticket. 404 if unknown.
+
+### DELETE /tickets/{ticket} -> 204
+Permanently deletes the ticket. Success returns **204 No Content** (empty body). An unknown or already-deleted id
+returns **404** `{"message": "..."}`, so deleting twice gives 204 then 404.
+
+```
+curl.exe -i -X DELETE -H "Accept: application/json" http://localhost:8000/api/tickets/7
+```
 
 ### PATCH /tickets/{ticket}
 Body `{"status": "..."}` (required, else 422). Allowed transitions:
