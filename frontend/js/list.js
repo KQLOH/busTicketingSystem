@@ -54,10 +54,11 @@ function ticketRow(t) {
 
   const statusCell = h("td", { "data-label": "Status" }, statusBadge(t.status));
   const assigneeCell = h("td", { "data-label": "Assignee" }, assigneeView(t.assignee));
-  return h("tr", {},
+  return h("tr", { class: t.priority === "urgent" ? "is-urgent" : "" },
     h("td", { class: "col-title", "data-label": "Title" }, h("a", { class: "ticket-link", title: t.title, href: "ticket.html?id=" + encodeURIComponent(t.id), text: t.title })),
     statusCell,
     assigneeCell,
+    h("td", { "data-label": "Priority" }, priorityBadge(t.priority)),
     h("td", { "data-label": "AI category" }, categoryBadge(t.category)),
     h("td", { "data-label": "Set status" }, statusSel),
     h("td", { "data-label": "Assign to" }, assignSel));
@@ -117,7 +118,7 @@ async function loadList(page = 1) {
       listEl.replaceChildren(emptyState(filterEl.value ? "No tickets with this status" : "No tickets yet"));
       return;
     }
-    const head = h("tr", {}, ...["Title", "Status", "Assignee", "AI category", "Set status", "Assign to"].map((c) => h("th", { text: c })));
+    const head = h("tr", {}, ...["Title", "Status", "Assignee", "Priority", "AI category", "Set status", "Assign to"].map((c) => h("th", { text: c })));
     listEl.replaceChildren(h("table", { class: "table" }, h("thead", {}, head), h("tbody", {}, ...items.map(ticketRow))));
     renderPager(res.meta, res.links);
   } catch (e) {
@@ -133,11 +134,13 @@ form.addEventListener("submit", async (ev) => {
   if (title) body.title = title;
 
   submitBtn.disabled = true;
-  submitBtn.textContent = "Submitting...";
-  clearMessage(formMsg);
+  submitBtn.textContent = "Creating...";
+  // The LLM can take a few seconds; say so, so the wait does not look like a freeze.
+  showLoading(formMsg, "AI is analysing your ticket...");
   try {
     const res = await createTicket(body);
-    showMessage(formMsg, "Ticket #" + res.data.id + " created.", true);
+    const ai = aiResultText(res.data);
+    showMessage(formMsg, "Ticket #" + res.data.id + " created" + (ai ? ": " + ai : "") + ".", true);
     form.reset();
     filterEl.value = "";
     loadStats();

@@ -20,31 +20,35 @@
     </div>
   </header>
 
-  <main class="container">
-    <div class="page-head">
-      <h1 class="page-title">Tickets</h1>
-      <p class="subtitle">Create a ticket and manage the queue.</p>
+  <section class="band">
+    <div class="band-inner">
+      <div class="page-head">
+        <h1 class="page-title">Ticket queue</h1>
+        <p class="subtitle">Urgent tickets are marked red. AI sorts every new ticket by type and priority.</p>
+      </div>
+      <section class="stats" aria-label="Ticket summary">
+        <div class="stat"><span class="stat-label">Open</span><strong class="stat-value" id="stat-open">-</strong></div>
+        <div class="stat"><span class="stat-label">In progress</span><strong class="stat-value" id="stat-in_progress">-</strong></div>
+        <div class="stat"><span class="stat-label">Completed</span><strong class="stat-value" id="stat-completed">-</strong></div>
+        <div class="stat"><span class="stat-label">Total</span><strong class="stat-value" id="stat-total">-</strong></div>
+      </section>
     </div>
+  </section>
 
-    <section class="stats" aria-label="Ticket summary">
-      <div class="stat"><span class="stat-label">Open</span><strong class="stat-value" id="stat-open">-</strong></div>
-      <div class="stat"><span class="stat-label">In progress</span><strong class="stat-value" id="stat-in_progress">-</strong></div>
-      <div class="stat"><span class="stat-label">Completed</span><strong class="stat-value" id="stat-completed">-</strong></div>
-      <div class="stat"><span class="stat-label">Total</span><strong class="stat-value" id="stat-total">-</strong></div>
-    </section>
+  <main class="container">
 
     <section class="card">
-      <h2 class="card-title">New ticket</h2>
+      <h2 class="card-title">Report an issue</h2>
       <form id="ticketForm" novalidate>
         <div class="field">
           <label for="title">Title</label>
           <input id="title" name="title" maxlength="150" autocomplete="off">
-          <p class="hint" data-hint-for="title">Title is optional, AI generates one if empty.</p>
+          <p class="hint" data-hint-for="title">Optional. Leave it empty and the AI writes one.</p>
         </div>
         <div class="field">
           <label for="description">Description</label>
           <textarea id="description" name="description" rows="4" maxlength="5000" required></textarea>
-          <p class="hint" data-hint-for="description">Describe the problem or request (at least 10 characters).</p>
+          <p class="hint" data-hint-for="description">What happened, and who is affected? At least 10 characters.</p>
         </div>
         <div class="form-actions">
           <button type="submit" id="submitBtn" class="btn btn-primary">Create ticket</button>
@@ -69,7 +73,7 @@
     </section>
   </main>
 
-  <footer>AI Service Desk · Student project</footer>
+  <footer>AI Service Desk, Internship 2026 group project</footer>
 
   <script src="js/config.js"></script>
   <script src="js/api.js"></script>

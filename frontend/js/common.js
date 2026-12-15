@@ -38,6 +38,28 @@ function categoryBadge(category) {
   return h("span", { class: "badge " + category, text: category });
 }
 
+// AI priority: urgent / high / normal (null for tickets the AI has not analysed).
+function priorityBadge(priority) {
+  if (!priority) return h("span", { class: "muted", text: "-" });
+  return h("span", { class: "badge " + priority, text: priority });
+}
+
+// Where the AI result came from: the LLM, or the keyword rules fallback.
+function aiSourceBadge(source) {
+  if (source === "llm") return h("span", { class: "badge source-llm", title: "Analysed by the LLM (Gemini)", text: "Gemini" });
+  if (source === "rules") return h("span", { class: "badge source-rules", title: "LLM unavailable, keyword rules were used", text: "Keyword rules" });
+  return h("span", { class: "muted", text: "-" });
+}
+
+// One line describing the AI result, e.g. "bug, urgent priority (Gemini)".
+function aiResultText(t) {
+  const parts = [];
+  if (t.category) parts.push(t.category);
+  if (t.priority) parts.push(t.priority + " priority");
+  const src = t.ai_source === "llm" ? "Gemini" : t.ai_source === "rules" ? "keyword rules" : "";
+  return parts.join(", ") + (src ? " (" + src + ")" : "");
+}
+
 function initials(name) {
   const parts = String(name).trim().split(/\s+/).filter(Boolean);
   if (!parts.length) return "?";
