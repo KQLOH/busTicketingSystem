@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Service Desk - Ticket</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="navbar">
+    <div class="inner">
+      <a href="index.html" class="brand">
+        <svg class="brand-mark" viewBox="0 0 24 24" width="22" height="22" fill="none" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="6" fill="currentColor"/><path d="M7 12.5l3.2 3.2L17 8.8" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>AI Service Desk</span>
+      </a>
+      <span class="tagline">Smart triage for every request</span>
+      <nav class="nav-links" aria-label="Main">
+        <a href="index.html">Tickets</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <a class="back-link" href="index.html">&larr; Back to tickets</a>
+    <div id="detailMsg" class="message" role="status"></div>
+    <div class="detail-grid" id="detail"></div>
+  </main>
+
+  <footer>AI Service Desk · Student project</footer>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/detail.js"></script>
+</body>
+</html>

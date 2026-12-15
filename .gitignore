@@ -22,3 +22,12 @@
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# local / generated
+node_modules/
+vendor/
+*.log
+/storage/logs/*.log
+.idea/
+.vscode/
+*.swp

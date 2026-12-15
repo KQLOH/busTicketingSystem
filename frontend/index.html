@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Service Desk - Tickets</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="navbar">
+    <div class="inner">
+      <a href="index.html" class="brand">
+        <svg class="brand-mark" viewBox="0 0 24 24" width="22" height="22" fill="none" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="6" fill="currentColor"/><path d="M7 12.5l3.2 3.2L17 8.8" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>AI Service Desk</span>
+      </a>
+      <span class="tagline">Smart triage for every request</span>
+      <nav class="nav-links" aria-label="Main">
+        <a href="index.html">Tickets</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="page-head">
+      <h1 class="page-title">Tickets</h1>
+      <p class="subtitle">Create a ticket and manage the queue.</p>
+    </div>
+
+    <section class="stats" aria-label="Ticket summary">
+      <div class="stat"><span class="stat-label">Open</span><strong class="stat-value" id="stat-open">-</strong></div>
+      <div class="stat"><span class="stat-label">In progress</span><strong class="stat-value" id="stat-in_progress">-</strong></div>
+      <div class="stat"><span class="stat-label">Completed</span><strong class="stat-value" id="stat-completed">-</strong></div>
+      <div class="stat"><span class="stat-label">Total</span><strong class="stat-value" id="stat-total">-</strong></div>
+    </section>
+
+    <section class="card">
+      <h2 class="card-title">New ticket</h2>
+      <form id="ticketForm" novalidate>
+        <div class="field">
+          <label for="title">Title</label>
+          <input id="title" name="title" maxlength="150" autocomplete="off">
+          <p class="hint" data-hint-for="title">Title is optional, AI generates one if empty.</p>
+        </div>
+        <div class="field">
+          <label for="description">Description</label>
+          <textarea id="description" name="description" rows="4" maxlength="5000" required></textarea>
+          <p class="hint" data-hint-for="description">Describe the problem or request (at least 10 characters).</p>
+        </div>
+        <div class="form-actions">
+          <button type="submit" id="submitBtn" class="btn btn-primary">Create ticket</button>
+          <div id="formMsg" class="message" role="status"></div>
+        </div>
+      </form>
+    </section>
+
+    <section class="card">
+      <div class="toolbar">
+        <h2 class="card-title">All tickets</h2>
+        <select id="filter" class="filter" aria-label="Filter by status">
+          <option value="">All statuses</option>
+          <option value="open">Open</option>
+          <option value="in_progress">In progress</option>
+          <option value="completed">Completed</option>
+        </select>
+      </div>
+      <div id="listMsg" class="message" role="status"></div>
+      <div id="list" class="table-wrap"></div>
+      <div id="pager" class="pager"></div>
+    </section>
+  </main>
+
+  <footer>AI Service Desk · Student project</footer>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/list.js"></script>
+</body>
+</html>
